@@ -1,0 +1,3355 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Karambol Nusantara Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: radial-gradient(circle at center, #2c1e16 0%, #140d09 100%);
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+            color: #f3e5d8;
+        }
+        #game-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 600px;
+            height: 100%;
+            padding: 10px;
+        }
+        #board-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-grow: 1;
+            width: 100%;
+        }
+        canvas {
+            border-radius: 18px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 0 4px #4a2e1b;
+            background-color: #f4dcb8;
+            cursor: crosshair;
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ffffff, #3b82f6);
+            border: 3px solid #1e3a8a;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #5c3a21;
+            border-radius: 5px;
+            border: 1px solid #8c5a32;
+        }
+        .btn-wood {
+            background: linear-gradient(180deg, #8c5a32 0%, #5c3a21 100%);
+            border: 1px solid #b87b4b;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+            transition: transform 0.1s, filter 0.1s;
+        }
+        .btn-wood:active {
+            transform: scale(0.95);
+            filter: brightness(1.1);
+        }
+        .modal-backdrop {
+            background: rgba(15, 9, 5, 0.90);
+            backdrop-filter: blur(6px);
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: #f59e0b; }
+            50% { border-color: #fde68a; }
+        }
+        .active-turn-card {
+            animation: pulse-border 1.5s infinite;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <!-- Header Skor & Giliran -->
+    <div class="w-full flex items-center justify-between bg-[#2b1a10]/95 border border-[#5c3a21] rounded-xl px-3 py-2 shadow-lg">
+        <!-- Tim 1 (Putih) -->
+        <div id="p1-card" class="flex items-center gap-2 px-2.5 py-1 rounded-lg border-2 border-amber-400 bg-amber-950/50 transition-all">
+            <div class="w-4 h-4 rounded-full bg-[#fdfbf7] border-2 border-gray-400 shadow shrink-0"></div>
+            <div>
+                <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold leading-tight" id="p1-name">Tim Putih</div>
+                <div class="flex items-baseline gap-1.5">
+                    <span class="text-lg font-extrabold leading-none" id="p1-score">0</span>
+                    <span id="p1-debt" class="text-[10px] font-bold text-red-400 hidden">Utang: 0</span>
+                </div>
+                <div id="p1-terket" class="text-[9px] text-amber-200/80 font-semibold">Wajib Pantul</div>
+            </div>
+        </div>
+
+        <!-- Status Tengah & Tombol Menu -->
+        <div class="flex flex-col items-center px-1">
+            <div class="flex items-center gap-1.5 mb-1">
+                <span id="turn-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500 text-black whitespace-nowrap">
+                    GILIRAN PUTIH
+                </span>
+                <span id="timer-badge" class="hidden text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-red-900/90 text-amber-200 border border-red-500">
+                    15:00
+                </span>
+            </div>
+            <div class="flex gap-1">
+                <button onclick="openSetupModal()" class="btn-wood text-[10px] px-2 py-1 rounded-md font-semibold">
+                    ⚙️ Mode
+                </button>
+                <button onclick="toggleBoardFlip()" id="btn-flip-board" class="btn-wood text-[10px] px-2 py-1 rounded-md font-semibold text-sky-300" title="Putar Sudut Pandang Papan (Khusus Sendiri)">
+                    🔄 Putar
+                </button>
+                <button onclick="openShopModal()" class="btn-wood text-[10px] px-2 py-1 rounded-md font-semibold text-amber-300">
+                    🛍️ Toko
+                </button>
+                <button onclick="openAchievementsModal()" class="btn-wood text-[10px] px-2 py-1 rounded-md font-semibold text-emerald-300 relative" title="Prestasi & Misi">
+                    🎖️<span id="ach-badge-dot" class="hidden absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500"></span>
+                </button>
+                <button onclick="openRulesModal()" class="btn-wood text-[10px] px-2 py-1 rounded-md font-semibold">
+                    📜 Aturan
+                </button>
+                <button onclick="openLeaderboard()" class="btn-wood text-[10px] px-2 py-1 rounded-md font-semibold">
+                    🏆
+                </button>
+            </div>
+        </div>
+
+        <!-- Tim 2 (Hitam) -->
+        <div id="p2-card" class="flex items-center gap-2 px-2.5 py-1 rounded-lg border-2 border-transparent opacity-70 transition-all">
+            <div class="text-right">
+                <div class="text-[10px] uppercase tracking-wider text-gray-300 font-bold leading-tight" id="p2-name">Tim Hitam</div>
+                <div class="flex items-baseline justify-end gap-1.5">
+                    <span id="p2-debt" class="text-[10px] font-bold text-red-400 hidden">Utang: 0</span>
+                    <span class="text-lg font-extrabold leading-none" id="p2-score">0</span>
+                </div>
+                <div id="p2-terket" class="text-[9px] text-gray-400 font-semibold">Wajib Pantul</div>
+            </div>
+            <div class="w-4 h-4 rounded-full bg-[#1f1f1f] border-2 border-gray-500 shadow shrink-0"></div>
+        </div>
+    </div>
+
+    <!-- Notifikasi Toast di Dalam Game -->
+    <div id="toast-msg" class="fixed top-20 z-30 bg-amber-500 text-black font-bold px-4 py-1.5 rounded-full shadow-xl text-xs sm:text-sm opacity-0 pointer-events-none transition-opacity duration-300 text-center max-w-[90%]">
+        Notifikasi Aturan
+    </div>
+
+    <!-- Area Papan Karambol -->
+    <div id="board-container">
+        <canvas id="carromCanvas"></canvas>
+    </div>
+
+    <!-- Kontrol Slider Posisi Gaco -->
+    <div class="w-full bg-[#2b1a10]/95 border border-[#5c3a21] rounded-xl px-4 py-2.5 shadow-lg flex flex-col gap-1">
+        <div class="flex justify-between text-[11px] text-amber-200/90 font-medium">
+            <span id="seat-indicator" class="font-bold text-amber-400">Sisi Bawah (Putih)</span>
+            <span id="hint-text">Tarik gaco ke belakang untuk membidik</span>
+        </div>
+        <input type="range" id="striker-slider" min="-1" max="1" step="0.01" value="0">
+    </div>
+</div>
+
+<!-- Modal Setup Permainan & Suit (Undian Warna/Giliran) -->
+<div id="setup-modal" class="fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch my-auto">
+        <!-- SISI KIRI LOBBY: Dialog Box Karambol Lokal Indonesia -->
+        <div class="md:col-span-6 lg:col-span-5 bg-[#2b1a10] border-2 border-amber-500 rounded-2xl p-4 sm:p-5 text-center shadow-2xl flex flex-col justify-between">
+            <div>
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold uppercase tracking-wider mb-1.5">
+                    <span>🇮🇩</span> Edisi Nusantara
+                </div>
+                <h2 class="text-lg sm:text-xl font-extrabold text-amber-400 mb-0.5">KARAMBOL LOKAL INDONESIA</h2>
+                <p class="text-[11px] text-amber-100/75 mb-3">Pilih mode permainan & lakukan Suit penentuan warna</p>
+
+                <!-- Pilihan Jumlah Pemain -->
+                <div class="text-left mb-3">
+                    <label class="block text-[11px] font-bold text-amber-300 uppercase mb-1">1. Format Tim:</label>
+                    <div class="grid grid-cols-4 gap-1 text-[11px]">
+                        <button type="button" onclick="selectFormat('1v1_BOT')" id="fmt-1v1_BOT" class="fmt-btn bg-amber-500 text-black font-bold py-2 rounded-lg border border-amber-300">1v1 Bot</button>
+                        <button type="button" onclick="selectFormat('1v1_PVP')" id="fmt-1v1_PVP" class="fmt-btn btn-wood text-white font-semibold py-2 rounded-lg">1v1 (2P)</button>
+                        <button type="button" onclick="selectFormat('2v2_PVP')" id="fmt-2v2_PVP" class="fmt-btn btn-wood text-white font-semibold py-2 rounded-lg">2v2 (4P)</button>
+                        <button type="button" onclick="selectFormat('ONLINE')" id="fmt-ONLINE" class="fmt-btn btn-wood text-emerald-300 font-bold py-2 rounded-lg">🌐 Online</button>
+                    </div>
+                </div>
+
+                <!-- Pilihan Tingkat Kesulitan AI -->
+                <div id="bot-difficulty-box" class="text-left mb-3 bg-[#1a0f09] border border-[#5c3a21] rounded-xl p-2.5">
+                    <label class="block text-[10px] font-bold text-amber-300 uppercase mb-1.5">Tingkat Kesulitan AI:</label>
+                    <div class="grid grid-cols-5 gap-1 text-[10px]">
+                        <button type="button" onclick="selectBotDifficulty('VERY_EASY')" id="diff-VERY_EASY" class="diff-btn btn-wood text-white py-1.5 px-1 rounded font-semibold leading-tight">Sangat<br>Mudah</button>
+                        <button type="button" onclick="selectBotDifficulty('EASY')" id="diff-EASY" class="diff-btn btn-wood text-white py-1.5 px-1 rounded font-semibold leading-tight">Mudah</button>
+                        <button type="button" onclick="selectBotDifficulty('MEDIUM')" id="diff-MEDIUM" class="diff-btn bg-amber-500 text-black py-1.5 px-1 rounded font-bold border border-amber-300 leading-tight">Menengah</button>
+                        <button type="button" onclick="selectBotDifficulty('HARD')" id="diff-HARD" class="diff-btn btn-wood text-white py-1.5 px-1 rounded font-semibold leading-tight">Agak<br>Sulit</button>
+                        <button type="button" onclick="selectBotDifficulty('EXPERT')" id="diff-EXPERT" class="diff-btn btn-wood text-white py-1.5 px-1 rounded font-semibold leading-tight">Sulit</button>
+                    </div>
+                </div>
+
+                <!-- Panel Room Online Multiplayer -->
+                <div id="online-room-box" class="hidden text-left mb-3 bg-[#1a0f09] border border-emerald-700/70 rounded-xl p-3">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold text-emerald-400">🌐 Room Online (1v1 Real-Time)</span>
+                        <span id="online-status-badge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700">Siap</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mb-2">
+                        <button type="button" onclick="createOnlineRoom()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 px-2 rounded-lg text-xs shadow transition">
+                            + Buat Room Baru
+                        </button>
+                        <div class="flex gap-1">
+                            <input type="text" id="join-room-input" maxlength="6" placeholder="KODE" class="w-full px-2 py-1.5 rounded-lg bg-[#2b1a10] border border-[#5c3a21] text-center uppercase font-mono font-bold text-xs text-amber-300 focus:outline-none focus:border-emerald-400">
+                            <button type="button" onclick="joinOnlineRoom()" class="btn-wood px-2.5 py-1.5 rounded-lg text-xs font-bold text-emerald-300">Gabung</button>
+                        </div>
+                    </div>
+                    <div id="room-info-display" class="hidden bg-[#2b1a10] border border-emerald-600/50 rounded-lg p-2 text-center">
+                        <div class="text-[10px] text-gray-300">Bagikan Kode Room ini ke temanmu:</div>
+                        <div class="flex items-center justify-center gap-2 my-1">
+                            <span id="active-room-code" class="font-mono text-lg font-extrabold tracking-widest text-amber-400">------</span>
+                            <button type="button" onclick="copyRoomCode()" class="text-[10px] bg-amber-500 text-black font-bold px-2 py-0.5 rounded">Salin</button>
+                        </div>
+                        <div id="room-wait-text" class="text-[10px] text-emerald-300 animate-pulse">Menunggu lawan bergabung...</div>
+                    </div>
+                </div>
+
+                <!-- Pilihan Mode Kemenangan -->
+                <div class="text-left mb-3">
+                    <label class="block text-[11px] font-bold text-amber-300 uppercase mb-1">2. Aturan Kemenangan:</label>
+                    <div class="grid grid-cols-2 gap-1.5 text-xs">
+                        <button type="button" onclick="selectWinMode('HABIS')" id="win-HABIS" class="winmode-btn bg-amber-500 text-black font-bold py-2 rounded-lg border border-amber-300">Habis Bidak + Raja</button>
+                        <button type="button" onclick="selectWinMode('WAKTU')" id="win-WAKTU" class="winmode-btn btn-wood text-white font-semibold py-2 rounded-lg">Mode Lomba (15m)</button>
+                    </div>
+                </div>
+
+                <!-- Tombol Lanjutkan Permainan -->
+                <button type="button" id="btn-resume-game" onclick="closeSetupModal()" class="hidden w-full mb-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs shadow-lg border border-emerald-400 transition">
+                    ▶️ Lanjutkan Permainan Berlangsung
+                </button>
+            </div>
+
+            <!-- Mini-Game Suit Penentuan Break & Warna -->
+            <div id="suit-section" class="bg-[#1a0f09] border border-[#5c3a21] rounded-xl p-3">
+                <div class="text-xs font-bold text-amber-300 mb-2">3. Suit Penentuan Giliran Break & Warna:</div>
+                <div id="suit-buttons" class="flex justify-center gap-3">
+                    <button onclick="playSuit('batu')" class="btn-wood px-3 py-2 rounded-xl text-lg hover:scale-105 transition">✊<div class="text-[10px]">Batu</div></button>
+                    <button onclick="playSuit('gunting')" class="btn-wood px-3 py-2 rounded-xl text-lg hover:scale-105 transition">✌️<div class="text-[10px]">Gunting</div></button>
+                    <button onclick="playSuit('kertas')" class="btn-wood px-3 py-2 rounded-xl text-lg hover:scale-105 transition">✋<div class="text-[10px]">Kertas</div></button>
+                </div>
+                <div id="suit-result" class="hidden mt-2 text-xs">
+                    <p id="suit-msg" class="font-bold text-emerald-400 mb-2"></p>
+                    <div id="color-choice-box" class="flex gap-2 justify-center">
+                        <button onclick="startMatchWithColor('white')" class="flex-1 bg-[#fdfbf7] text-black font-bold py-2 rounded-lg text-xs border-2 border-amber-500 shadow">
+                            Pilih Putih (Break)
+                        </button>
+                        <button onclick="startMatchWithColor('black')" class="flex-1 bg-[#1f1f1f] text-white font-bold py-2 rounded-lg text-xs border-2 border-amber-500 shadow">
+                            Pilih Hitam (Break)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SISI KANAN LOBBY: Showcase Arena & Menu Tambahan -->
+        <div class="md:col-span-6 lg:col-span-7 bg-gradient-to-br from-[#2b1a10]/95 to-[#180e08]/95 border-2 border-[#8c5a32] rounded-2xl p-5 sm:p-6 shadow-2xl flex flex-col justify-between text-left">
+            <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-widest text-amber-400/90">Lobby Utama Arena</span>
+                        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">KARAMBOL MASTER</h1>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <div class="bg-[#1a0f09] border border-amber-500/60 px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-inner" title="Sisa Koin Anda">
+                            <span class="text-sm">🪙</span>
+                            <span id="lobby-coin-balance" class="font-extrabold text-xs text-amber-300">500</span>
+                        </div>
+                        <button type="button" onclick="openShopModal()" class="btn-wood px-3 py-2 rounded-xl text-xs font-bold text-amber-300 flex items-center gap-1 border border-amber-500/60">
+                            <span>🛍️</span> Toko Skin
+                        </button>
+                        <button type="button" onclick="openAchievementsModal()" class="btn-wood px-3 py-2 rounded-xl text-xs font-bold text-emerald-300 flex items-center gap-1 border border-emerald-500/50 relative">
+                            <span>🎖️</span> Prestasi
+                            <span id="lobby-ach-dot" class="hidden w-2 h-2 rounded-full bg-red-500"></span>
+                        </button>
+                        <button type="button" onclick="openRulesModal()" class="btn-wood px-3 py-2 rounded-xl text-xs font-bold text-amber-200 flex items-center gap-1">
+                            <span>📜</span> Aturan
+                        </button>
+                        <button type="button" onclick="openLeaderboard()" class="btn-wood px-3 py-2 rounded-xl text-xs font-bold text-amber-200 flex items-center gap-1">
+                            <span>🏆</span> Peringkat
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ilustrasi Mini Papan & Bidak Karambol -->
+                <div class="relative bg-[#140c07] border border-[#5c3a21] rounded-2xl p-4 mb-4 overflow-hidden flex items-center gap-4">
+                    <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-[#fae8c8] to-[#d9b37c] border-4 border-[#5c3a21] shadow-inner shrink-0 relative flex items-center justify-center">
+                        <span class="w-3 h-3 rounded-full bg-[#120a05] absolute top-1.5 left-1.5"></span>
+                        <span class="w-3 h-3 rounded-full bg-[#120a05] absolute top-1.5 right-1.5"></span>
+                        <span class="w-3 h-3 rounded-full bg-[#120a05] absolute bottom-1.5 left-1.5"></span>
+                        <span class="w-3 h-3 rounded-full bg-[#120a05] absolute bottom-1.5 right-1.5"></span>
+                        <div class="w-12 h-12 rounded-full border border-red-700/60 flex items-center justify-center relative">
+                            <span class="w-3.5 h-3.5 rounded-full bg-red-600 border border-red-900 shadow z-10"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-white border border-gray-400 absolute top-1"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-gray-900 border border-gray-600 absolute bottom-1"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-white border border-gray-400 absolute left-1"></span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-gray-900 border border-gray-600 absolute right-1"></span>
+                        </div>
+                        <span class="w-3.5 h-3.5 rounded-full bg-blue-600 border border-blue-200 shadow absolute bottom-3"></span>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="text-xs sm:text-sm font-bold text-amber-300">Fisika Presisi & Aturan Tradisional</div>
+                        <p class="text-[11px] sm:text-xs text-amber-100/80 leading-relaxed">
+                            Rasakan sensasi menyentil gaco dengan kontrol tarik-dan-lepas yang responsif di layar sentuh maupun desktop. Lengkap dengan aturan <strong>Terket (Wajib Pantul)</strong>, <strong>Raja Terakhir</strong>, dan <strong>Sistem Utang Bidak</strong>.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Ringkasan Fitur Lobby -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+                    <div class="bg-[#1a0f09]/90 border border-[#5c3a21] rounded-xl p-3">
+                        <div class="text-amber-400 font-bold text-xs mb-1">🎯 Wajib Terket</div>
+                        <p class="text-[11px] text-gray-300 leading-snug">Bidak pertama wajib masuk lewat pantulan dinding papan.</p>
+                    </div>
+                    <div class="bg-[#1a0f09]/90 border border-[#5c3a21] rounded-xl p-3">
+                        <div class="text-red-400 font-bold text-xs mb-1">👑 Raja 10 Poin</div>
+                        <p class="text-[11px] text-gray-300 leading-snug">Masukkan Raja paling akhir setelah 9 bidak tim habis.</p>
+                    </div>
+                    <div class="bg-[#1a0f09]/90 border border-[#5c3a21] rounded-xl p-3">
+                        <div class="text-emerald-400 font-bold text-xs mb-1">🤝 1v1, 2v2 & Online</div>
+                        <p class="text-[11px] text-gray-300 leading-snug">Main lawan 5 level AI, teman satu perangkat, atau room online.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-[#1a0f09] border border-amber-500/30 rounded-xl px-4 py-2.5 flex items-center justify-between text-[11px] text-amber-200/80">
+                <span>👈 Mulai permainan dari panel <strong>Karambol Lokal Indonesia</strong> di sebelah kiri</span>
+                <span class="hidden sm:inline font-mono text-amber-400 font-bold">v2.0</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Panduan Aturan Karambol Lokal Indonesia -->
+<div id="rules-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-4">
+    <div class="bg-[#2b1a10] border-2 border-[#8c5a32] rounded-2xl max-w-md w-full p-5 shadow-2xl text-left">
+        <div class="flex justify-between items-center mb-3 border-b border-[#5c3a21] pb-2">
+            <h3 class="text-base font-extrabold text-amber-400">📜 Aturan Karambol Lokal Indonesia</h3>
+            <button onclick="closeRulesModal()" class="text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+        </div>
+        <div class="max-h-72 overflow-y-auto space-y-2.5 text-xs text-amber-100/90 pr-1 leading-relaxed">
+            <div>
+                <strong class="text-amber-400">1. Wajib Pantul Awal (Terket):</strong>
+                <p>Bidak pertama pemain <strong>wajib</strong> masuk melalui pantulan dinding papan (terket). Tembakan langsung pertama tidak sah (dikembalikan + utang 1). Setelah 1 bidak sah masuk, tembakan langsung bebas dilakukan.</p>
+            </div>
+            <div>
+                <strong class="text-amber-400">2. Bidak Belakang Garis:</strong>
+                <p>Bidak yang berada di belakang garis dasar pemain tidak boleh ditembak langsung ke lubang sudut belakang; wajib dipantulkan ke dinding depan/samping lebih dulu.</p>
+            </div>
+            <div>
+                <strong class="text-amber-400">3. Aturan Bidak Raja (Merah - 10 Poin):</strong>
+                <p>Raja <strong>hanya sah</strong> dimasukkan jika seluruh 9 bidak warna tim sudah habis. Jika Raja masuk sebelum bidak tim habis, tim langsung <strong>Kalah (Diskualifikasi)</strong> pada ronde tersebut!</p>
+            </div>
+            <div>
+                <strong class="text-amber-400">4. Sistem Utang & Pelanggaran:</strong>
+                <ul class="list-disc pl-4 space-y-1">
+                    <li><strong>Gaco masuk lubang:</strong> Giliran pindah + denda/utang 1 bidak.</li>
+                    <li><strong>Gaco & bidak sendiri masuk bersamaan:</strong> Kena denda/utang 1 bidak, namun pemain <strong>tetap lanjut</strong> menembak.</li>
+                    <li><strong>Memasukkan bidak lawan:</strong> Sah jadi poin lawan, giliran pindah + denda/utang 1 bidak.</li>
+                    <li>Utang otomatis dibayar (bidak dikembalikan ke tengah) saat pemain memasukkan bidak sah berikutnya.</li>
+                </ul>
+            </div>
+            <div>
+                <strong class="text-amber-400">5. Poin & Format 2v2:</strong>
+                <p>Bidak biasa = <strong>1 poin</strong>, Raja = <strong>10 poin</strong>. Pada mode 2v2 (4 pemain), rekan satu tim duduk berhadapan (Atas-Bawah vs Kiri-Kanan).</p>
+            </div>
+        </div>
+        <button onclick="closeRulesModal()" class="w-full btn-wood py-2 rounded-xl font-bold text-xs mt-4">Mengerti & Lanjut Main</button>
+    </div>
+</div>
+
+<!-- Modal Kemenangan & Simpan ke Google Apps Script -->
+<div id="win-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-4">
+    <div class="bg-[#2b1a10] border-2 border-amber-500 rounded-2xl max-w-sm w-full p-6 text-center shadow-2xl">
+        <div class="text-4xl mb-2" id="win-icon">👑</div>
+        <h2 id="win-title" class="text-xl font-extrabold text-amber-400 mb-1">PEMENANG!</h2>
+        <p id="win-reason" class="text-xs text-amber-200 font-semibold mb-1"></p>
+        <p id="win-subtitle" class="text-sm text-amber-100/80 mb-4">Skor Akhir: 19 - 8</p>
+        
+        <div class="mb-4 text-left">
+            <label class="block text-xs text-amber-300 mb-1">Nama Pemain / Tim (Leaderboard):</label>
+            <input type="text" id="player-name-input" maxlength="15" placeholder="Masukkan namamu..." 
+                   class="w-full px-3 py-2 rounded-lg bg-[#1a0f09] border border-[#5c3a21] text-white text-sm focus:outline-none focus:border-amber-400">
+        </div>
+
+        <div class="flex gap-2">
+            <button onclick="submitScoreToAppScript()" id="btn-save-score" class="flex-1 bg-amber-500 hover:bg-amber-400 text-black font-bold py-2.5 rounded-xl text-sm transition">
+                Simpan Skor
+            </button>
+            <button onclick="openSetupModal()" class="flex-1 btn-wood text-white font-bold py-2.5 rounded-xl text-sm">
+                Main Lagi
+            </button>
+        </div>
+        <p id="save-status" class="text-xs text-emerald-400 mt-2 hidden"></p>
+    </div>
+</div>
+
+<!-- Modal Leaderboard -->
+<div id="leaderboard-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-4">
+    <div class="bg-[#2b1a10] border-2 border-[#8c5a32] rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+        <div class="flex justify-between items-center mb-3 border-b border-[#5c3a21] pb-2">
+            <h3 class="text-lg font-bold text-amber-400">🏆 Papan Peringkat</h3>
+            <button onclick="closeLeaderboard()" class="text-gray-400 hover:text-white text-xl font-bold">&times;</button>
+        </div>
+        <div id="leaderboard-list" class="max-h-60 overflow-y-auto space-y-2 text-sm mb-4">
+            <div class="text-center text-gray-400 py-4">Memuat data...</div>
+        </div>
+        <button onclick="closeLeaderboard()" class="w-full btn-wood py-2 rounded-xl font-bold text-sm">Tutup</button>
+    </div>
+</div>
+
+<!-- Modal Toko Skin & Koleksi Bidak -->
+<div id="shop-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-[#2b1a10] border-2 border-amber-500 rounded-2xl max-w-2xl w-full p-4 sm:p-5 shadow-2xl flex flex-col max-h-[90vh]">
+        <div class="flex justify-between items-center mb-3 border-b border-[#5c3a21] pb-2.5">
+            <div>
+                <h3 class="text-base sm:text-lg font-extrabold text-amber-400">🛍️ Toko Skin & Koleksi Bidak</h3>
+                <p class="text-[11px] text-amber-100/75">Kustomisasi warna gradien & simbol pada bidak maupun gaco Anda</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="bg-[#1a0f09] border border-amber-500/50 px-3 py-1 rounded-full flex items-center gap-1.5">
+                    <span class="text-sm">🪙</span>
+                    <span id="shop-coin-balance" class="font-extrabold text-xs sm:text-sm text-amber-300">500</span>
+                </div>
+                <button type="button" onclick="buyPortalVipPass()" id="btn-portal-vip" class="hidden sm:inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-500 text-white px-2.5 py-1 rounded-full text-[11px] font-bold shadow transition" title="Beli VIP Pass 7 Hari pakai Saldo Dompet GameZone ID">
+                    <span>💳</span> VIP Pass (Rp 15.000)
+                </button>
+                <button onclick="closeShopModal()" class="text-gray-400 hover:text-white text-2xl font-bold leading-none px-1">&times;</button>
+            </div>
+        </div>
+
+        <!-- Tab Kategori Toko -->
+        <div class="grid grid-cols-6 gap-1 mb-3 text-[10px] sm:text-xs">
+            <button type="button" onclick="switchShopTab('striker')" id="tab-striker" class="shop-tab bg-amber-500 text-black font-bold py-2 px-1 rounded-lg border border-amber-300 leading-tight">1 Gaco</button>
+            <button type="button" onclick="switchShopTab('white')" id="tab-white" class="shop-tab btn-wood text-white font-semibold py-2 px-1 rounded-lg leading-tight">9 Putih</button>
+            <button type="button" onclick="switchShopTab('black')" id="tab-black" class="shop-tab btn-wood text-white font-semibold py-2 px-1 rounded-lg leading-tight">9 Hitam</button>
+            <button type="button" onclick="switchShopTab('queen')" id="tab-queen" class="shop-tab btn-wood text-white font-semibold py-2 px-1 rounded-lg leading-tight">1 Raja</button>
+            <button type="button" onclick="switchShopTab('board')" id="tab-board" class="shop-tab btn-wood text-white font-semibold py-2 px-1 rounded-lg leading-tight">Papan</button>
+            <button type="button" onclick="switchShopTab('custom')" id="tab-custom" class="shop-tab btn-wood text-amber-300 font-extrabold py-2 px-1 rounded-lg leading-tight">🎨 Kustom</button>
+        </div>
+
+        <!-- Daftar Item Skin -->
+        <div id="shop-items-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto pr-1 flex-grow mb-3"></div>
+
+        <!-- Panel Studio Kustom (Terbuka jika membeli VIP Pass) -->
+        <div id="shop-custom-studio" class="hidden overflow-y-auto pr-1 flex-grow mb-3"></div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-[#5c3a21] text-[11px] text-amber-200/80">
+            <span>💡 Menangkan pertandingan untuk mendapat +150 🪙 koin!</span>
+            <button type="button" onclick="closeShopModal()" class="btn-wood px-4 py-1.5 rounded-lg font-bold text-white text-xs">Selesai</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Prestasi (Achievements) -->
+<div id="achievements-modal" class="fixed inset-0 z-50 modal-backdrop hidden flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-[#2b1a10] border-2 border-emerald-500 rounded-2xl max-w-xl w-full p-4 sm:p-5 shadow-2xl flex flex-col max-h-[88vh]">
+        <div class="flex justify-between items-center mb-3 border-b border-[#5c3a21] pb-2.5">
+            <div>
+                <h3 class="text-base sm:text-lg font-extrabold text-emerald-400">🎖️ Prestasi & Misi Harian</h3>
+                <p id="ach-summary-text" class="text-[11px] text-amber-100/75">Selesaikan tantangan untuk klaim hadiah koin!</p>
+            </div>
+            <button type="button" onclick="closeAchievementsModal()" class="text-gray-400 hover:text-white text-2xl font-bold leading-none px-1">&times;</button>
+        </div>
+
+        <!-- Tab Prestasi Permanen vs Misi Harian vs Misi Mingguan -->
+        <div class="grid grid-cols-3 gap-1.5 mb-3 text-[11px] sm:text-xs">
+            <button type="button" onclick="switchAchievementTab('daily')" id="ach-tab-daily" class="bg-emerald-500 text-black font-extrabold py-2 rounded-lg border border-emerald-300">
+                📅 Misi Harian
+            </button>
+            <button type="button" onclick="switchAchievementTab('weekly')" id="ach-tab-weekly" class="btn-wood text-white font-semibold py-2 rounded-lg">
+                📆 Mingguan
+            </button>
+            <button type="button" onclick="switchAchievementTab('permanent')" id="ach-tab-permanent" class="btn-wood text-white font-semibold py-2 rounded-lg">
+                🏆 Permanen
+            </button>
+        </div>
+
+        <div id="daily-reset-banner" class="bg-[#1a0f09] border border-amber-500/40 rounded-xl px-3 py-1.5 mb-2.5 flex items-center justify-between text-[11px]">
+            <span id="reset-banner-label" class="text-amber-300 font-bold">🔄 Reset Misi Harian Otomatis</span>
+            <span id="daily-reset-countdown" class="font-mono text-emerald-300 font-bold">--:--:--</span>
+        </div>
+
+        <div id="achievements-list" class="space-y-2.5 overflow-y-auto pr-1 flex-grow mb-3"></div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-[#5c3a21] text-[11px] text-emerald-300/90">
+            <span>✨ Koin prestasi bisa dipakai membeli skin di Toko!</span>
+            <button type="button" onclick="closeAchievementsModal()" class="btn-wood px-4 py-1.5 rounded-lg font-bold text-white text-xs">Tutup</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * KONFIGURASI INTEGRASI GOOGLE APPS SCRIPT & PORTAL GAME (VERCEL)
+ * ============================================================================
+ */
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyP_4_FpNDoRy9NGl28_6HlVlcuaXbPUBncvWREsmqiUeZ32T-R7rUjPObl7nKfJVbu/exec"; // Tempel URL Web App Google Apps Script Anda di sini
+
+// ============================================================================
+// INTEGRASI PORTAL GAMEZONE ID (TOKO, DOMPET RUPIAH, PRESTASI & CLOUD SAVE)
+// ============================================================================
+const PORTAL_SHOP_ITEMS = [
+    { id: 'karambol_coins_500', name: 'Karambol: 500 Koin Arena', price: 5000 },
+    { id: 'karambol_coins_1500', name: 'Karambol: 1.500 Koin Sultan', price: 12000 },
+    { id: 'karambol_vip_7d', name: 'Karambol: VIP Pass Kustom (7 Hari)', price: 15000 },
+    { id: 'karambol_bundle_majapahit', name: 'Karambol: Paket Eksklusif Majapahit & Naga', price: 20000 }
+];
+
+let portalBridge = {
+    isEmbedded: window.parent !== window,
+    user: null,
+    initialized: false
+};
+
+function registerPortalShopItems() {
+    try {
+        window.parent.postMessage({
+            type: 'GZ_REGISTER_ITEMS',
+            items: PORTAL_SHOP_ITEMS
+        }, '*');
+    } catch (e) {}
+}
+
+function buyPortalVipPass() {
+    const vipItem = PORTAL_SHOP_ITEMS.find(i => i.id === 'karambol_vip_7d');
+    if (!vipItem) return;
+    if (portalBridge.isEmbedded) {
+        window.parent.postMessage({ type: 'GZ_BUY_ITEM', item: vipItem }, '*');
+        showToast('💳 Memproses pembelian VIP Pass via Dompet GameZone ID...');
+    } else {
+        buyCustomVipPass();
+    }
+}
+
+function syncProgressToPortal() {
+    try {
+        const totalWins = (achievementState.stats.whiteWins || 0) + (achievementState.stats.blackWins || 0);
+        window.parent.postMessage({
+            type: 'GZ_SAVE_PROGRESS',
+            progress: {
+                level: Math.max(1, totalWins + 1),
+                score: achievementState.stats.totalPiecesPocketed || 0,
+                coins: shopState.coins,
+                ownedSkins: shopState.owned,
+                equippedSkins: shopState.equipped,
+                customPassExpiry: shopState.customPassExpiry,
+                customSkins: shopState.customSkins,
+                achievementStats: achievementState.stats,
+                claimedAchievements: achievementState.claimed
+            }
+        }, '*');
+    } catch (e) {}
+}
+
+function unlockPortalAchievement(id, title, desc) {
+    try {
+        window.parent.postMessage({
+            type: 'GZ_UNLOCK_ACHIEVEMENT',
+            achievement: {
+                id: `karambol_${id}`,
+                title: `Karambol: ${title}`,
+                desc: desc
+            }
+        }, '*');
+    } catch (e) {}
+}
+
+function applyPortalRewardItem(item) {
+    if (!item || !item.id) return;
+    if (item.id === 'karambol_coins_500') {
+        shopState.coins += 500;
+        saveShopState();
+        showToast('💳 +500 Koin dari Dompet GameZone ID berhasil ditambahkan!');
+    } else if (item.id === 'karambol_coins_1500') {
+        shopState.coins += 1500;
+        saveShopState();
+        showToast('💳 +1.500 Koin Sultan dari Dompet GameZone ID masuk!');
+    } else if (item.id === 'karambol_vip_7d') {
+        shopState.customPassExpiry = Math.max(Date.now(), shopState.customPassExpiry || 0) + VIP_PASS_DURATION_MS;
+        saveShopState();
+        if (shopState.currentTab === 'custom') renderCustomStudio();
+        showToast('👑 VIP Pass Studio Kustom (7 Hari) aktif dari GameZone ID!');
+    } else if (item.id === 'karambol_bundle_majapahit') {
+        const bundleIds = ['st_naga_emas', 'bd_golden_majapahit', 'qn_gold_crown'];
+        bundleIds.forEach(sid => {
+            if (!shopState.owned.includes(sid)) shopState.owned.push(sid);
+        });
+        shopState.equipped.striker = 'st_naga_emas';
+        shopState.equipped.board = 'bd_golden_majapahit';
+        shopState.equipped.queen = 'qn_gold_crown';
+        saveShopState();
+        incrementAchievementStat('ownedSkinsCount', 3);
+        showToast('👑 Paket Eksklusif Majapahit & Naga terpasang!');
+    }
+    if (!document.getElementById('shop-modal').classList.contains('hidden')) {
+        switchShopTab(shopState.currentTab || 'striker');
+    }
+}
+
+window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object') return;
+
+    if (msg.type === 'GZ_INIT_DATA') {
+        portalBridge.initialized = true;
+        portalBridge.user = msg.user || null;
+        if (msg.user && msg.user.name) {
+            const nameInput = document.getElementById('player-name-input');
+            if (nameInput && !nameInput.value) nameInput.value = msg.user.name;
+        }
+        // Pulihkan progres Cloud Save dari portal jika tersedia
+        if (msg.savedProgress && typeof msg.savedProgress === 'object') {
+            const sp = msg.savedProgress;
+            if (typeof sp.coins === 'number' && sp.coins > shopState.coins) {
+                shopState.coins = sp.coins;
+            }
+            if (Array.isArray(sp.ownedSkins)) {
+                sp.ownedSkins.forEach(id => {
+                    if (!shopState.owned.includes(id)) shopState.owned.push(id);
+                });
+            }
+            if (sp.equippedSkins) {
+                shopState.equipped = { ...shopState.equipped, ...sp.equippedSkins };
+            }
+            if (typeof sp.customPassExpiry === 'number' && sp.customPassExpiry > (shopState.customPassExpiry || 0)) {
+                shopState.customPassExpiry = sp.customPassExpiry;
+            }
+            if (sp.customSkins) {
+                shopState.customSkins = { ...shopState.customSkins, ...sp.customSkins };
+            }
+            if (sp.achievementStats) {
+                Object.keys(sp.achievementStats).forEach(k => {
+                    achievementState.stats[k] = Math.max(achievementState.stats[k] || 0, sp.achievementStats[k] || 0);
+                });
+            }
+            if (Array.isArray(sp.claimedAchievements)) {
+                sp.claimedAchievements.forEach(cid => {
+                    if (!achievementState.claimed.includes(cid)) achievementState.claimed.push(cid);
+                });
+            }
+            saveShopState();
+            saveAchievementState();
+        }
+    } else if (msg.type === 'GZ_PURCHASE_SUCCESS' && msg.item) {
+        AudioEngine.playPocket();
+        applyPortalRewardItem(msg.item);
+    }
+});
+
+// ============================================================================
+// SISTEM PRESTASI (PERMANEN & MISI HARIAN RESET TIAP HARI)
+// ============================================================================
+const DAILY_QUESTS_LIST = [
+    { id: 'daily_login', icon: '☀️', title: 'Sapaan Papan Kayu', desc: 'Buka game Karambol hari ini untuk klaim bonus harian.', target: 1, statKey: 'dailyLogin', reward: 50 },
+    { id: 'daily_pocket_5', icon: '🎯', title: 'Pemanasan Harian', desc: 'Masukkan 5 bidak warna tim ke lubang hari ini.', target: 5, statKey: 'dailyPiecesPocketed', reward: 100 },
+    { id: 'daily_terket_2', icon: '🧱', title: 'Pantulan Harian', desc: 'Buka kunci Terket (pantul dinding awal) sebanyak 2 kali hari ini.', target: 2, statKey: 'dailyTerketCount', reward: 120 },
+    { id: 'daily_win_1', icon: '🏅', title: 'Juara Harian', desc: 'Menangkan 1 pertandingan mode apa saja hari ini.', target: 1, statKey: 'dailyWins', reward: 150 },
+    { id: 'daily_combo_1', icon: '⚡', title: 'Tembakan Ganda Harian', desc: 'Masukkan 2 bidak atau lebih dalam satu kali sentilan hari ini.', target: 1, statKey: 'dailyMultiShot', reward: 150 }
+];
+
+const WEEKLY_QUESTS_LIST = [
+    { id: 'weekly_pocket_30', icon: '🎱', title: 'Maraton Bidak Mingguan', desc: 'Masukkan total 30 bidak warna tim ke lubang minggu ini.', target: 30, statKey: 'weeklyPiecesPocketed', reward: 350 },
+    { id: 'weekly_terket_10', icon: '🧱', title: 'Spesialis Terket Mingguan', desc: 'Buka kunci Terket (pantulan awal) sebanyak 10 kali minggu ini.', target: 10, statKey: 'weeklyTerketCount', reward: 400 },
+    { id: 'weekly_win_5', icon: '🏆', title: 'Dominasi Arena Mingguan', desc: 'Menangkan 5 pertandingan dalam minggu ini.', target: 5, statKey: 'weeklyWins', reward: 500 },
+    { id: 'weekly_queen_3', icon: '👑', title: 'Pemburu Raja Mingguan', desc: 'Masukkan bidak Raja secara sah sebanyak 3 kali minggu ini.', target: 3, statKey: 'weeklyQueenWins', reward: 550 },
+    { id: 'weekly_combo_5', icon: '💥', title: 'Kombo Beruntun Mingguan', desc: 'Lakukan tembakan kombo (2+ bidak sekaligus) 5 kali minggu ini.', target: 5, statKey: 'weeklyMultiShot', reward: 450 }
+];
+
+const ACHIEVEMENTS_LIST = [
+    { id: 'first_terket', icon: '🎯', title: 'Ahli Terket Pemula', desc: 'Berhasil membuka kunci tembakan langsung lewat pantulan dinding pertama.', target: 1, statKey: 'terketCount', reward: 100 },
+    { id: 'terket_master', icon: '🎱', title: 'Master Pantulan Dinding', desc: 'Buka kunci Terket sebanyak 10 kali di berbagai pertandingan.', target: 10, statKey: 'terketCount', reward: 300 },
+    { id: 'pocket_10', icon: '⚪', title: 'Penembak Jitu', desc: 'Masukkan total 10 bidak warna tim ke dalam lubang.', target: 10, statKey: 'totalPiecesPocketed', reward: 150 },
+    { id: 'pocket_50', icon: '🔥', title: 'Legenda Papan Kayu', desc: 'Masukkan total 50 bidak warna tim ke dalam lubang.', target: 50, statKey: 'totalPiecesPocketed', reward: 350 },
+    { id: 'pocket_150', icon: '☄️', title: 'Dewa Karambol Nusantara', desc: 'Masukkan total 150 bidak warna tim ke dalam lubang.', target: 150, statKey: 'totalPiecesPocketed', reward: 750 },
+    { id: 'combo_shot', icon: '⚡', title: 'Kombo Ganda', desc: 'Masukkan 2 bidak atau lebih dalam satu kali sentilan.', target: 1, statKey: 'multiShotCount', reward: 200 },
+    { id: 'combo_expert', icon: '💥', title: 'Spesialis Tembakan Ganda', desc: 'Lakukan tembakan kombo (2+ bidak sekaligus) sebanyak 5 kali.', target: 5, statKey: 'multiShotCount', reward: 450 },
+    { id: 'streak_3', icon: '🔗', title: 'Beruntun Tanpa Henti', desc: 'Masukkan bidak warna tim dalam 3 tembakan berturut-turut pada satu giliran.', target: 1, statKey: 'streak3Count', reward: 250 },
+    { id: 'break_pocket', icon: '🚀', title: 'Pecah Formasi Maut', desc: 'Berhasil memasukkan bidak sah langsung pada pukulan pembuka (Break).', target: 1, statKey: 'breakPocketCount', reward: 300 },
+    { id: 'queen_master', icon: '👑', title: 'Penakluk Raja Merah', desc: 'Masukkan bidak Raja (10 Poin) secara sah setelah bidak tim habis.', target: 1, statKey: 'queenWins', reward: 250 },
+    { id: 'queen_collector', icon: '💎', title: 'Penguasa Takhta Raja', desc: 'Menangkan pertandingan dengan memasukkan Raja secara sah sebanyak 5 kali.', target: 5, statKey: 'queenWins', reward: 600 },
+    { id: 'clean_win', icon: '🛡️', title: 'Permainan Bersih', desc: 'Menangkan pertandingan tanpa memiliki sisa utang bidak sama sekali.', target: 1, statKey: 'cleanWins', reward: 250 },
+    { id: 'win_as_white', icon: '🤍', title: 'Ksatria Gading Putih', desc: 'Menangkan 3 pertandingan menggunakan tim bidak Putih.', target: 3, statKey: 'whiteWins', reward: 250 },
+    { id: 'win_as_black', icon: '🖤', title: 'Bayangan Eboni Hitam', desc: 'Menangkan 3 pertandingan menggunakan tim bidak Hitam.', target: 3, statKey: 'blackWins', reward: 250 },
+    { id: 'beat_hard_ai', icon: '🤖', title: 'Penghancur AI Sulit', desc: 'Kalahkan lawan AI pada tingkat kesulitan Agak Sulit atau Sulit.', target: 1, statKey: 'hardAiWins', reward: 400 },
+    { id: 'grandmaster_ai', icon: '🧠', title: 'Grandmaster Penakluk AI', desc: 'Kalahkan AI tingkat Sulit (Expert) sebanyak 3 kali.', target: 3, statKey: 'expertAiWins', reward: 800 },
+    { id: 'social_player', icon: '🤝', title: 'Mabar Nusantara', desc: 'Selesaikan pertandingan pada mode 1v1 (2P), 2v2 (4P), atau Online.', target: 1, statKey: 'multiplayerMatches', reward: 200 },
+    { id: 'board_flipper', icon: '🔄', title: 'Perspektif Baru', desc: 'Gunakan fitur Putar Papan (🔄 Putar) saat bermain.', target: 1, statKey: 'boardFlipCount', reward: 100 },
+    { id: 'skin_collector', icon: '🛍️', title: 'Kolektor Nusantara', desc: 'Miliki minimal 8 item skin di Toko.', target: 8, statKey: 'ownedSkinsCount', reward: 300 },
+    { id: 'sultan_collector', icon: '🏆', title: 'Sultan Kolektor Arena', desc: 'Miliki minimal 20 item skin di Toko.', target: 20, statKey: 'ownedSkinsCount', reward: 850 }
+];
+
+let achievementState = {
+    tab: 'daily',
+    dailyDate: '',
+    dailyStats: {
+        dailyLogin: 1,
+        dailyPiecesPocketed: 0,
+        dailyTerketCount: 0,
+        dailyWins: 0,
+        dailyMultiShot: 0
+    },
+    dailyClaimed: [],
+    weeklyKey: '',
+    weeklyStats: {
+        weeklyPiecesPocketed: 0,
+        weeklyTerketCount: 0,
+        weeklyWins: 0,
+        weeklyQueenWins: 0,
+        weeklyMultiShot: 0
+    },
+    weeklyClaimed: [],
+    stats: {
+        terketCount: 0,
+        totalPiecesPocketed: 0,
+        multiShotCount: 0,
+        streak3Count: 0,
+        breakPocketCount: 0,
+        queenWins: 0,
+        cleanWins: 0,
+        whiteWins: 0,
+        blackWins: 0,
+        hardAiWins: 0,
+        expertAiWins: 0,
+        multiplayerMatches: 0,
+        boardFlipCount: 0,
+        ownedSkinsCount: 5
+    },
+    claimed: []
+};
+
+function getTodayKey() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+function getWeekKey() {
+    const now = new Date();
+    const day = now.getDay(); // 0 = Minggu, 1 = Senin
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+    return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+}
+
+function checkAndResetDailyQuests() {
+    const today = getTodayKey();
+    if (achievementState.dailyDate !== today) {
+        achievementState.dailyDate = today;
+        achievementState.dailyStats = {
+            dailyLogin: 1,
+            dailyPiecesPocketed: 0,
+            dailyTerketCount: 0,
+            dailyWins: 0,
+            dailyMultiShot: 0
+        };
+        achievementState.dailyClaimed = [];
+        saveAchievementState();
+    }
+    const thisWeek = getWeekKey();
+    if (achievementState.weeklyKey !== thisWeek) {
+        achievementState.weeklyKey = thisWeek;
+        achievementState.weeklyStats = {
+            weeklyPiecesPocketed: 0,
+            weeklyTerketCount: 0,
+            weeklyWins: 0,
+            weeklyQueenWins: 0,
+            weeklyMultiShot: 0
+        };
+        achievementState.weeklyClaimed = [];
+        saveAchievementState();
+    }
+}
+
+function getDailyResetCountdownText() {
+    const now = new Date();
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+    const diff = Math.max(0, tomorrow - now);
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function getWeeklyResetCountdownText() {
+    const now = new Date();
+    const day = now.getDay();
+    const daysUntilNextMonday = day === 0 ? 1 : 8 - day;
+    const nextMonday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntilNextMonday, 0, 0, 0);
+    const diff = Math.max(0, nextMonday - now);
+    const d = Math.floor(diff / 86400000);
+    const h = Math.floor((diff % 86400000) / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    return `${d} Hari ${String(h).padStart(2, '0')}j ${String(m).padStart(2, '0')}m`;
+}
+
+function loadAchievementState() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('karambol_achievements_v1'));
+        if (saved && saved.stats) {
+            achievementState.stats = { ...achievementState.stats, ...saved.stats };
+            achievementState.claimed = Array.isArray(saved.claimed) ? saved.claimed : [];
+            achievementState.dailyDate = saved.dailyDate || '';
+            if (saved.dailyStats) {
+                achievementState.dailyStats = { ...achievementState.dailyStats, ...saved.dailyStats };
+            }
+            achievementState.dailyClaimed = Array.isArray(saved.dailyClaimed) ? saved.dailyClaimed : [];
+            achievementState.weeklyKey = saved.weeklyKey || '';
+            if (saved.weeklyStats) {
+                achievementState.weeklyStats = { ...achievementState.weeklyStats, ...saved.weeklyStats };
+            }
+            achievementState.weeklyClaimed = Array.isArray(saved.weeklyClaimed) ? saved.weeklyClaimed : [];
+        }
+    } catch (e) {}
+    checkAndResetDailyQuests();
+    achievementState.stats.ownedSkinsCount = Math.max(achievementState.stats.ownedSkinsCount, shopState.owned.length);
+    updateAchievementDots();
+}
+
+function saveAchievementState() {
+    try {
+        localStorage.setItem('karambol_achievements_v1', JSON.stringify({
+            dailyDate: achievementState.dailyDate,
+            dailyStats: achievementState.dailyStats,
+            dailyClaimed: achievementState.dailyClaimed,
+            weeklyKey: achievementState.weeklyKey,
+            weeklyStats: achievementState.weeklyStats,
+            weeklyClaimed: achievementState.weeklyClaimed,
+            stats: achievementState.stats,
+            claimed: achievementState.claimed
+        }));
+    } catch (e) {}
+    updateAchievementDots();
+}
+
+function incrementAchievementStat(statKey, amount = 1) {
+    checkAndResetDailyQuests();
+    if (typeof achievementState.stats[statKey] !== 'number') {
+        achievementState.stats[statKey] = 0;
+    }
+    const prevVal = achievementState.stats[statKey];
+    const newVal = prevVal + amount;
+    achievementState.stats[statKey] = newVal;
+
+    // Sinkronkan juga ke progres misi harian yang relevan
+    const dailyMap = {
+        totalPiecesPocketed: 'dailyPiecesPocketed',
+        terketCount: 'dailyTerketCount',
+        multiShotCount: 'dailyMultiShot'
+    };
+    if (dailyMap[statKey]) {
+        incrementDailyStat(dailyMap[statKey], amount);
+    }
+
+    // Sinkronkan juga ke progres misi mingguan yang relevan
+    const weeklyMap = {
+        totalPiecesPocketed: 'weeklyPiecesPocketed',
+        terketCount: 'weeklyTerketCount',
+        multiShotCount: 'weeklyMultiShot',
+        queenWins: 'weeklyQueenWins'
+    };
+    if (weeklyMap[statKey]) {
+        incrementWeeklyStat(weeklyMap[statKey], amount);
+    }
+
+    ACHIEVEMENTS_LIST.forEach(ach => {
+        if (ach.statKey === statKey && prevVal < ach.target && newVal >= ach.target && !achievementState.claimed.includes(ach.id)) {
+            unlockPortalAchievement(ach.id, ach.title, ach.desc);
+            setTimeout(() => {
+                showToast(`🎖️ Prestasi Terbuka: ${ach.title}! (+${ach.reward} 🪙)`);
+            }, 650);
+        }
+    });
+    saveAchievementState();
+    syncProgressToPortal();
+}
+
+function incrementDailyStat(dailyKey, amount = 1) {
+    checkAndResetDailyQuests();
+    const prevVal = achievementState.dailyStats[dailyKey] || 0;
+    const newVal = prevVal + amount;
+    achievementState.dailyStats[dailyKey] = newVal;
+
+    DAILY_QUESTS_LIST.forEach(q => {
+        if (q.statKey === dailyKey && prevVal < q.target && newVal >= q.target && !achievementState.dailyClaimed.includes(q.id)) {
+            unlockPortalAchievement(q.id, q.title, q.desc);
+            setTimeout(() => {
+                showToast(`📅 Misi Harian Selesai: ${q.title}! (+${q.reward} 🪙)`);
+            }, 500);
+        }
+    });
+    saveAchievementState();
+}
+
+function incrementWeeklyStat(weeklyKey, amount = 1) {
+    checkAndResetDailyQuests();
+    const prevVal = achievementState.weeklyStats[weeklyKey] || 0;
+    const newVal = prevVal + amount;
+    achievementState.weeklyStats[weeklyKey] = newVal;
+
+    WEEKLY_QUESTS_LIST.forEach(q => {
+        if (q.statKey === weeklyKey && prevVal < q.target && newVal >= q.target && !achievementState.weeklyClaimed.includes(q.id)) {
+            unlockPortalAchievement(q.id, q.title, q.desc);
+            setTimeout(() => {
+                showToast(`📆 Misi Mingguan Selesai: ${q.title}! (+${q.reward} 🪙)`);
+            }, 550);
+        }
+    });
+    saveAchievementState();
+}
+
+function updateAchievementDots() {
+    checkAndResetDailyQuests();
+    const hasPermClaimable = ACHIEVEMENTS_LIST.some(ach => {
+        const val = achievementState.stats[ach.statKey] || 0;
+        return val >= ach.target && !achievementState.claimed.includes(ach.id);
+    });
+    const hasDailyClaimable = DAILY_QUESTS_LIST.some(q => {
+        const val = achievementState.dailyStats[q.statKey] || 0;
+        return val >= q.target && !achievementState.dailyClaimed.includes(q.id);
+    });
+    const hasWeeklyClaimable = WEEKLY_QUESTS_LIST.some(q => {
+        const val = achievementState.weeklyStats[q.statKey] || 0;
+        return val >= q.target && !achievementState.weeklyClaimed.includes(q.id);
+    });
+    const hasClaimable = hasPermClaimable || hasDailyClaimable || hasWeeklyClaimable;
+    const dot1 = document.getElementById('ach-badge-dot');
+    const dot2 = document.getElementById('lobby-ach-dot');
+    if (dot1) dot1.classList.toggle('hidden', !hasClaimable);
+    if (dot2) dot2.classList.toggle('hidden', !hasClaimable);
+}
+
+let dailyCountdownTimer = null;
+function openAchievementsModal() {
+    checkAndResetDailyQuests();
+    switchAchievementTab(achievementState.tab || 'daily');
+    document.getElementById('achievements-modal').classList.remove('hidden');
+    if (dailyCountdownTimer) clearInterval(dailyCountdownTimer);
+    dailyCountdownTimer = setInterval(() => {
+        const cdEl = document.getElementById('daily-reset-countdown');
+        if (cdEl) {
+            cdEl.innerText = achievementState.tab === 'weekly'
+                ? getWeeklyResetCountdownText()
+                : getDailyResetCountdownText();
+        }
+    }, 1000);
+}
+
+function closeAchievementsModal() {
+    document.getElementById('achievements-modal').classList.add('hidden');
+    if (dailyCountdownTimer) clearInterval(dailyCountdownTimer);
+}
+
+function switchAchievementTab(tab) {
+    achievementState.tab = tab;
+    const btnDaily = document.getElementById('ach-tab-daily');
+    const btnWeekly = document.getElementById('ach-tab-weekly');
+    const btnPerm = document.getElementById('ach-tab-permanent');
+    const banner = document.getElementById('daily-reset-banner');
+    const bannerLabel = document.getElementById('reset-banner-label');
+    const cdEl = document.getElementById('daily-reset-countdown');
+
+    btnDaily.className = 'btn-wood text-white font-semibold py-2 rounded-lg';
+    btnWeekly.className = 'btn-wood text-white font-semibold py-2 rounded-lg';
+    btnPerm.className = 'btn-wood text-white font-semibold py-2 rounded-lg';
+
+    if (tab === 'daily') {
+        btnDaily.className = 'bg-emerald-500 text-black font-extrabold py-2 rounded-lg border border-emerald-300';
+        banner.classList.remove('hidden');
+        if (bannerLabel) bannerLabel.innerText = '🔄 Reset Misi Harian Otomatis';
+        if (cdEl) cdEl.innerText = getDailyResetCountdownText();
+    } else if (tab === 'weekly') {
+        btnWeekly.className = 'bg-emerald-500 text-black font-extrabold py-2 rounded-lg border border-emerald-300';
+        banner.classList.remove('hidden');
+        if (bannerLabel) bannerLabel.innerText = '📆 Reset Misi Mingguan (Setiap Senin)';
+        if (cdEl) cdEl.innerText = getWeeklyResetCountdownText();
+    } else {
+        btnPerm.className = 'bg-emerald-500 text-black font-extrabold py-2 rounded-lg border border-emerald-300';
+        banner.classList.add('hidden');
+    }
+    renderAchievementsList();
+}
+
+function renderAchievementsList() {
+    const listEl = document.getElementById('achievements-list');
+    const summaryEl = document.getElementById('ach-summary-text');
+    const tab = achievementState.tab;
+    const sourceList = tab === 'daily' ? DAILY_QUESTS_LIST : (tab === 'weekly' ? WEEKLY_QUESTS_LIST : ACHIEVEMENTS_LIST);
+    const statBag = tab === 'daily' ? achievementState.dailyStats : (tab === 'weekly' ? achievementState.weeklyStats : achievementState.stats);
+    const claimedBag = tab === 'daily' ? achievementState.dailyClaimed : (tab === 'weekly' ? achievementState.weeklyClaimed : achievementState.claimed);
+    let completedCount = 0;
+
+    listEl.innerHTML = sourceList.map(ach => {
+        const current = Math.min(statBag[ach.statKey] || 0, ach.target);
+        const isDone = current >= ach.target;
+        const isClaimed = claimedBag.includes(ach.id);
+        if (isDone) completedCount++;
+        const pct = Math.round((current / ach.target) * 100);
+
+        let actionHtml = '';
+        if (isClaimed) {
+            actionHtml = `<span class="text-[11px] font-bold text-gray-400 bg-[#1a0f09] px-2.5 py-1.5 rounded-lg border border-gray-700">✓ Diklaim</span>`;
+        } else if (isDone) {
+            actionHtml = `<button type="button" onclick="claimAchievement('${ach.id}', '${tab}')" class="bg-amber-500 hover:bg-amber-400 text-black font-extrabold px-3 py-1.5 rounded-lg text-xs shadow animate-pulse">Klaim +${ach.reward} 🪙</button>`;
+        } else {
+            actionHtml = `<span class="text-[11px] font-bold text-amber-300/80 bg-[#1a0f09] px-2.5 py-1.5 rounded-lg border border-[#5c3a21]">+${ach.reward} 🪙</span>`;
+        }
+
+        return `
+            <div class="bg-[#1a0f09] border ${isDone && !isClaimed ? 'border-amber-400' : 'border-[#5c3a21]'} rounded-xl p-3 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="w-10 h-10 rounded-xl bg-[#2b1a10] border border-[#8c5a32] flex items-center justify-center text-xl shrink-0">
+                        ${ach.icon}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-extrabold text-white truncate">${ach.title}</div>
+                        <div class="text-[11px] text-gray-300 leading-snug mb-1.5">${ach.desc}</div>
+                        <div class="w-full bg-[#2b1a10] rounded-full h-2 overflow-hidden border border-[#5c3a21]">
+                            <div class="bg-emerald-500 h-full transition-all" style="width: ${pct}%"></div>
+                        </div>
+                        <div class="text-[10px] text-emerald-300 font-semibold mt-0.5">${current} / ${ach.target}</div>
+                    </div>
+                </div>
+                <div class="shrink-0">${actionHtml}</div>
+            </div>
+        `;
+    }).join('');
+
+    if (summaryEl) {
+        if (tab === 'daily') {
+            summaryEl.innerText = `Misi Harian Selesai: ${completedCount} dari ${DAILY_QUESTS_LIST.length} misi`;
+        } else if (tab === 'weekly') {
+            summaryEl.innerText = `Misi Mingguan Selesai: ${completedCount} dari ${WEEKLY_QUESTS_LIST.length} misi`;
+        } else {
+            summaryEl.innerText = `Prestasi Permanen Tercapai: ${completedCount} dari ${ACHIEVEMENTS_LIST.length} prestasi`;
+        }
+    }
+}
+
+function claimAchievement(achId, tabMode = 'daily') {
+    const sourceList = tabMode === 'daily' ? DAILY_QUESTS_LIST : (tabMode === 'weekly' ? WEEKLY_QUESTS_LIST : ACHIEVEMENTS_LIST);
+    const statBag = tabMode === 'daily' ? achievementState.dailyStats : (tabMode === 'weekly' ? achievementState.weeklyStats : achievementState.stats);
+    const claimedBag = tabMode === 'daily' ? achievementState.dailyClaimed : (tabMode === 'weekly' ? achievementState.weeklyClaimed : achievementState.claimed);
+
+    const ach = sourceList.find(a => a.id === achId);
+    if (!ach || claimedBag.includes(achId)) return;
+    const current = statBag[ach.statKey] || 0;
+    if (current < ach.target) return;
+
+    claimedBag.push(achId);
+    shopState.coins += ach.reward;
+    unlockPortalAchievement(ach.id, ach.title, ach.desc);
+    saveShopState();
+    saveAchievementState();
+    syncProgressToPortal();
+    renderAchievementsList();
+    showToast(`🪙 Berhasil klaim +${ach.reward} Koin dari "${ach.title}"!`);
+}
+
+// ============================================================================
+// KATALOG TOKO SKIN, VIP PASS KUSTOM 7 HARI & PENYIMPANAN KOIN
+// ============================================================================
+const VIP_PASS_PRICE = 650;
+const VIP_PASS_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
+
+const SHOP_CATALOG = {
+    striker: [
+        { id: 'st_default', name: 'Safir Klasik', desc: 'Gaco biru standar turnamen.', price: 0, colors: ['#93c5fd', '#2563eb', '#1e3a8a'], ring: '#dbeafe', symbol: 'none', symbolColor: '#ffffff' },
+        { id: 'st_gold_star', name: 'Gradien Gold Bintang', desc: 'Emas berkilau dengan simbol bintang juara.', price: 250, colors: ['#fef08a', '#eab308', '#a16207'], ring: '#fef9c3', symbol: 'star', symbolColor: '#713f12' },
+        { id: 'st_prism_tri', name: 'Prisma Segitiga Neon', desc: 'Gradasi cyan-ungu dengan simbol segitiga.', price: 300, colors: ['#67e8f9', '#8b5cf6', '#3b0764'], ring: '#e0f2fe', symbol: 'triangle', symbolColor: '#ffffff' },
+        { id: 'st_emerald_dia', name: 'Zamrud Berlian', desc: 'Hijau zamrud Nusantara bersimbol berlian.', price: 320, colors: ['#6ee7b7', '#10b981', '#064e3b'], ring: '#d1fae5', symbol: 'diamond', symbolColor: '#ecfdf5' },
+        { id: 'st_crimson_bolt', name: 'Merah Petir', desc: 'Energi merah menyala dengan simbol kilat.', price: 350, colors: ['#fca5a5', '#ef4444', '#7f1d1d'], ring: '#fee2e2', symbol: 'bolt', symbolColor: '#fef08a' },
+        { id: 'st_cosmic_moon', name: 'Galaksi Bulan Sabit', desc: 'Biru malam kosmik dengan bulan sabit.', price: 400, colors: ['#c4b5fd', '#4f46e5', '#1e1b4b'], ring: '#ede9fe', symbol: 'moon', symbolColor: '#fde047' },
+        { id: 'st_surya_sun', name: 'Surya Majapahit', desc: 'Gradien oranye-emas dengan simbol matahari.', price: 450, colors: ['#fed7aa', '#f97316', '#9a3412'], ring: '#ffedd5', symbol: 'sun', symbolColor: '#fef08a' },
+        { id: 'st_cyber_hex', name: 'Cyber Segienam', desc: 'Magenta elektrik dengan pola segienam.', price: 480, colors: ['#f9a8d4', '#db2777', '#831843'], ring: '#fce7f3', symbol: 'hexagon', symbolColor: '#ffffff' },
+        { id: 'st_royal_crown', name: 'Mahkota Sultan', desc: 'Gaco ungu-emas berlogo mahkota raja.', price: 550, colors: ['#fde047', '#9333ea', '#3b0764'], ring: '#fef08a', symbol: 'crown', symbolColor: '#fef08a' },
+        { id: 'st_aurora_borealis', name: 'Aurora Khatulistiwa', desc: 'Gradasi hijau-biru kutub bersimbol bintang.', price: 620, colors: ['#a7f3d0', '#06b6d4', '#1e3a8a'], ring: '#cffafe', symbol: 'star', symbolColor: '#fef9c3' },
+        { id: 'st_garuda_sakura', name: 'Garuda Merah Putih', desc: 'Kebanggaan Nusantara bersimbol berlian.', price: 700, colors: ['#ffffff', '#ef4444', '#991b1b'], ring: '#fef08a', symbol: 'diamond', symbolColor: '#ffffff' },
+        { id: 'st_kujang_petir', name: 'Kujang Halimun', desc: 'Perak-hitam mistis dengan sambaran petir.', price: 780, colors: ['#e2e8f0', '#475569', '#0f172a'], ring: '#38bdf8', symbol: 'bolt', symbolColor: '#38bdf8' },
+        { id: 'st_naga_emas', name: 'Naga Emas Kekaisaran', desc: 'Emas murni berlapis merah delima & mahkota.', price: 900, colors: ['#fef08a', '#f59e0b', '#7f1d1d'], ring: '#fde047', symbol: 'crown', symbolColor: '#ffffff' },
+        { id: 'st_infinity_void', name: 'Singularitas Kosmik', desc: 'Inti hitam-magenta legendaris bersimbol surya.', price: 1100, colors: ['#f0abfc', '#7e22ce', '#09090b'], ring: '#e879f9', symbol: 'sun', symbolColor: '#fef08a' }
+    ],
+    white: [
+        { id: 'wh_default', name: 'Gading Klasik', desc: '9 bidak putih gading standar.', price: 0, colors: ['#ffffff', '#f3ead8', '#d6c5a9'], ring: '#9ca3af', symbol: 'none', symbolColor: '#374151' },
+        { id: 'wh_pearl', name: 'Mutiara Biru', desc: 'Putih mutiara berkilau lembut.', price: 200, colors: ['#ffffff', '#e0f2fe', '#bae6fd'], ring: '#38bdf8', symbol: 'none', symbolColor: '#0284c7' },
+        { id: 'wh_snow_star', name: 'Kristal Bintang', desc: 'Putih salju dengan simbol bintang emas.', price: 260, colors: ['#ffffff', '#f8fafc', '#cbd5e1'], ring: '#eab308', symbol: 'star', symbolColor: '#ca8a04' },
+        { id: 'wh_gold_dia', name: 'Emas Putih Berlian', desc: 'Putih krem dengan berlian cokelat keemasan.', price: 300, colors: ['#fefce8', '#fef08a', '#eab308'], ring: '#a16207', symbol: 'diamond', symbolColor: '#854d0e' },
+        { id: 'wh_sakura_heart', name: 'Sakura Hati', desc: 'Putih merah muda dengan simbol hati.', price: 320, colors: ['#fff1f2', '#ffe4e6', '#fecdd3'], ring: '#f43f5e', symbol: 'heart', symbolColor: '#e11d48' },
+        { id: 'wh_jade_hex', name: 'Giok Putih Segienam', desc: 'Putih kehijauan dengan segienam zamrud.', price: 360, colors: ['#ecfdf5', '#d1fae5', '#a7f3d0'], ring: '#10b981', symbol: 'hexagon', symbolColor: '#059669' },
+        { id: 'wh_royal_sun', name: 'Surya Keraton', desc: 'Putih gading berornamen surya emas.', price: 420, colors: ['#fffbeb', '#fef3c7', '#fde68a'], ring: '#d97706', symbol: 'sun', symbolColor: '#b45309' },
+        { id: 'wh_silver_moon', name: 'Perak Bulan Sabit', desc: 'Putih keperakan elegan bersimbol bulan.', price: 480, colors: ['#ffffff', '#f1f5f9', '#94a3b8'], ring: '#6366f1', symbol: 'moon', symbolColor: '#4f46e5' },
+        { id: 'wh_frost_tri', name: 'Es Kristal Segitiga', desc: 'Putih biru es dengan segitiga tajam.', price: 540, colors: ['#ffffff', '#cffafe', '#67e8f9'], ring: '#0891b2', symbol: 'triangle', symbolColor: '#0e7490' },
+        { id: 'wh_lightning_ivory', name: 'Gading Petir Emas', desc: 'Putih mutiara dengan sambaran petir kuning.', price: 620, colors: ['#fefce8', '#fef9c3', '#fde047'], ring: '#ca8a04', symbol: 'bolt', symbolColor: '#a16207' },
+        { id: 'wh_sultan_crown', name: 'Mahkota Gading Agung', desc: 'Paket 9 bidak putih eksklusif bermahkota.', price: 750, colors: ['#ffffff', '#fef3c7', '#f59e0b'], ring: '#b45309', symbol: 'crown', symbolColor: '#92400e' }
+    ],
+    black: [
+        { id: 'bl_default', name: 'Kayu Eboni', desc: '9 bidak hitam kayu eboni standar.', price: 0, colors: ['#525252', '#262626', '#0a0a0a'], ring: '#737373', symbol: 'none', symbolColor: '#ffffff' },
+        { id: 'bl_obsidian', name: 'Obsidian Ungu', desc: 'Hitam mengilap dengan kilau ungu.', price: 200, colors: ['#6b21a8', '#2e1065', '#09090b'], ring: '#a855f7', symbol: 'none', symbolColor: '#e9d5ff' },
+        { id: 'bl_emerald_tri', name: 'Zamrud Gelap Segitiga', desc: 'Hitam pekat dengan segitiga hijau neon.', price: 260, colors: ['#065f46', '#18181b', '#09090b'], ring: '#10b981', symbol: 'triangle', symbolColor: '#34d399' },
+        { id: 'bl_starry_night', name: 'Malam Berbintang', desc: 'Hitam kosmik dengan bintang emas.', price: 300, colors: ['#1e3a8a', '#171717', '#09090b'], ring: '#facc15', symbol: 'star', symbolColor: '#fde047' },
+        { id: 'bl_thunder_bolt', name: 'Petir Malam', desc: 'Hitam baja dengan sambaran petir kuning.', price: 340, colors: ['#3f3f46', '#18181b', '#09090b'], ring: '#eab308', symbol: 'bolt', symbolColor: '#fde047' },
+        { id: 'bl_crimson_moon', name: 'Bulan Darah', desc: 'Hitam arang dengan bulan sabit merah.', price: 380, colors: ['#7f1d1d', '#1c1917', '#09090b'], ring: '#ef4444', symbol: 'moon', symbolColor: '#fca5a5' },
+        { id: 'bl_gold_hex', name: 'Onyx Emas Segienam', desc: 'Hitam mewah dengan segienam emas.', price: 420, colors: ['#44403c', '#1c1917', '#0c0a09'], ring: '#f59e0b', symbol: 'hexagon', symbolColor: '#fbbf24' },
+        { id: 'bl_cyber_dia', name: 'Karbon Berlian Cyan', desc: 'Hitam karbon futuristik bersimbol berlian.', price: 490, colors: ['#164e63', '#0f172a', '#020617'], ring: '#22d3ee', symbol: 'diamond', symbolColor: '#67e8f9' },
+        { id: 'bl_shadow_heart', name: 'Bayangan Hati Magenta', desc: 'Hitam pekat dengan hati merah muda neon.', price: 560, colors: ['#831843', '#18181b', '#09090b'], ring: '#f472b6', symbol: 'heart', symbolColor: '#f9a8d4' },
+        { id: 'bl_eclipse_sun', name: 'Gerhana Surya Total', desc: 'Hitam legam dikelilingi cincin matahari emas.', price: 650, colors: ['#78350f', '#1c1917', '#09090b'], ring: '#fbbf24', symbol: 'sun', symbolColor: '#fde047' },
+        { id: 'bl_dark_emperor', name: 'Mahkota Kaisar Gelap', desc: 'Paket 9 bidak hitam sultan bermahkota emas.', price: 780, colors: ['#3b0764', '#09090b', '#000000'], ring: '#fde047', symbol: 'crown', symbolColor: '#fef08a' }
+    ],
+    queen: [
+        { id: 'qn_default', name: 'Ruby Klasik', desc: '1 bidak Raja merah standar.', price: 0, colors: ['#fca5a5', '#dc2626', '#7f1d1d'], ring: '#fecaca', symbol: 'none', symbolColor: '#ffffff' },
+        { id: 'qn_gold_crown', name: 'Mahkota Emas Raja', desc: 'Merah kerajaan dengan mahkota emas.', price: 280, colors: ['#f87171', '#b91c1c', '#450a0a'], ring: '#fde047', symbol: 'crown', symbolColor: '#fef08a' },
+        { id: 'qn_dragon_tri', name: 'Api Naga Segitiga', desc: 'Gradien oranye-merah bersimbol segitiga.', price: 320, colors: ['#fdba74', '#ea580c', '#7c2d12'], ring: '#fed7aa', symbol: 'triangle', symbolColor: '#fef08a' },
+        { id: 'qn_royal_star', name: 'Bintang Kerajaan', desc: 'Magenta-merah dengan bintang bersinar.', price: 350, colors: ['#f472b6', '#be185d', '#500724'], ring: '#fbcfe8', symbol: 'star', symbolColor: '#ffffff' },
+        { id: 'qn_heart_queen', name: 'Ratu Hati', desc: 'Merah delima dengan simbol hati berkilau.', price: 380, colors: ['#fda4af', '#e11d48', '#881337'], ring: '#ffe4e6', symbol: 'heart', symbolColor: '#ffffff' },
+        { id: 'qn_sun_emperor', name: 'Kaisar Surya', desc: 'Merah-emas dengan simbol matahari.', price: 420, colors: ['#fde047', '#dc2626', '#7f1d1d'], ring: '#fef08a', symbol: 'sun', symbolColor: '#fef9c3' },
+        { id: 'qn_diamond_imperial', name: 'Berlian Kekaisaran', desc: 'Merah tua dengan berlian putih kristal.', price: 460, colors: ['#fca5a5', '#991b1b', '#450a0a'], ring: '#ffffff', symbol: 'diamond', symbolColor: '#ffffff' },
+        { id: 'qn_phoenix_bolt', name: 'Phoenix Petir Merah', desc: 'Api abadi phoenix dengan kilat emas.', price: 540, colors: ['#fef08a', '#f97316', '#991b1b'], ring: '#fde047', symbol: 'bolt', symbolColor: '#ffffff' },
+        { id: 'qn_blood_moon', name: 'Ratu Bulan Merah', desc: 'Merah marun mistis dengan bulan sabit perak.', price: 620, colors: ['#fda4af', '#881337', '#3b0764'], ring: '#e2e8f0', symbol: 'moon', symbolColor: '#f8fafc' },
+        { id: 'qn_lotus_hex', name: 'Teratai Merah Segienam', desc: 'Merah sakura elegan berpola segienam emas.', price: 720, colors: ['#fecdd3', '#e11d48', '#4c0519'], ring: '#facc15', symbol: 'hexagon', symbolColor: '#fef08a' }
+    ],
+    board: [
+        { id: 'bd_default', name: 'Papan Jati Klasik', desc: 'Papan kayu jati tradisional Indonesia.', price: 0, surface: ['#fae8c8', '#dfc08e'], frame: '#5c3a21', frameBorder: '#3b2313', accent: '#b91c1c', line: '#78350f', activeLine: '#d97706', symbol: 'none' },
+        { id: 'bd_mahoni_gold', name: 'Mahoni Sultan Emas', desc: 'Kayu mahoni gelap dengan garis emas mewah.', price: 320, surface: ['#f5deb3', '#d2a679'], frame: '#4a1c17', frameBorder: '#2b0e0b', accent: '#d97706', line: '#78350f', activeLine: '#f59e0b', symbol: 'crown' },
+        { id: 'bd_jade_keraton', name: 'Keraton Hijau Giok', desc: 'Nuansa hijau keraton Jawa yang sejuk.', price: 360, surface: ['#ecfdf5', '#a7f3d0'], frame: '#064e3b', frameBorder: '#022c22', accent: '#047857', line: '#065f46', activeLine: '#f59e0b', symbol: 'star' },
+        { id: 'bd_cyber_night', name: 'Arena Malam Cyber', desc: 'Papan gelap modern dengan aksen biru neon.', price: 420, surface: ['#1e293b', '#0f172a'], frame: '#020617', frameBorder: '#38bdf8', accent: '#38bdf8', line: '#475569', activeLine: '#facc15', symbol: 'hexagon' },
+        { id: 'bd_sakura', name: 'Kayu Sakura Nusantara', desc: 'Permukaan merah muda lembut nan elegan.', price: 380, surface: ['#fff1f2', '#fecdd3'], frame: '#881337', frameBorder: '#4c0519', accent: '#e11d48', line: '#9f1239', activeLine: '#f59e0b', symbol: 'heart' },
+        { id: 'bd_obsidian_royal', name: 'Obsidian Kerajaan', desc: 'Hitam arang elegan dengan ornamen berlian emas.', price: 480, surface: ['#27272a', '#18181b'], frame: '#09090b', frameBorder: '#eab308', accent: '#eab308', line: '#52525b', activeLine: '#fde047', symbol: 'diamond' },
+        { id: 'bd_ocean_coral', name: 'Samudra Biru Karang', desc: 'Biru laut tropis dengan ornamen matahari.', price: 400, surface: ['#e0f2fe', '#bae6fd'], frame: '#0c4a6e', frameBorder: '#082f49', accent: '#0284c7', line: '#0369a1', activeLine: '#f59e0b', symbol: 'sun' },
+        { id: 'bd_batik_sogan', name: 'Batik Sogan Solo', desc: 'Warna cokelat sogan klasik penuh wibawa.', price: 440, surface: ['#fef3c7', '#d97706'], frame: '#451a03', frameBorder: '#270e02', accent: '#92400e', line: '#78350f', activeLine: '#fef08a', symbol: 'star' },
+        { id: 'bd_mystic_violet', name: 'Mistis Lembayung Ungu', desc: 'Nuansa ungu kerajaan dengan bulan sabit.', price: 460, surface: ['#f3e8ff', '#d8b4fe'], frame: '#3b0764', frameBorder: '#2e1065', accent: '#7e22ce', line: '#6b21a8', activeLine: '#facc15', symbol: 'moon' },
+        { id: 'bd_dragon_crimson', name: 'Arena Naga Merah', desc: 'Bingkai merah menyala untuk turnamen besar.', price: 520, surface: ['#fef2f2', '#fecaca'], frame: '#7f1d1d', frameBorder: '#450a0a', accent: '#dc2626', line: '#991b1b', activeLine: '#facc15', symbol: 'bolt' },
+        { id: 'bd_emerald_palace', name: 'Istana Zamrud Khatulistiwa', desc: 'Hijau zamrud gelap berbingkai emas megah.', price: 620, surface: ['#065f46', '#064e3b'], frame: '#022c22', frameBorder: '#facc15', accent: '#fde047', line: '#10b981', activeLine: '#fef08a', symbol: 'crown' },
+        { id: 'bd_glacier_ice', name: 'Puncak Jayawijaya Salju', desc: 'Permukaan es biru jernih dengan segitiga kristal.', price: 680, surface: ['#f0f9ff', '#bae6fd'], frame: '#1e3a8a', frameBorder: '#38bdf8', accent: '#0284c7', line: '#0369a1', activeLine: '#f59e0b', symbol: 'triangle' },
+        { id: 'bd_golden_majapahit', name: 'Tahta Emas Majapahit', desc: 'Papan turnamen kasta tertinggi berlapis emas.', price: 850, surface: ['#fef9c3', '#fde047'], frame: '#713f12', frameBorder: '#fef08a', accent: '#b45309', line: '#854d0e', activeLine: '#dc2626', symbol: 'sun' },
+        { id: 'bd_void_nebula', name: 'Nebula Galaksi Gelap', desc: 'Arena luar angkasa dengan bintang bercahaya.', price: 950, surface: ['#1e1b4b', '#09090b'], frame: '#020617', frameBorder: '#c084fc', accent: '#e879f9', line: '#6366f1', activeLine: '#fde047', symbol: 'star' }
+    ]
+};
+
+let shopState = {
+    coins: 500,
+    currentTab: 'striker',
+    owned: ['st_default', 'wh_default', 'bl_default', 'qn_default', 'bd_default'],
+    equipped: {
+        striker: 'st_default',
+        white: 'wh_default',
+        black: 'bl_default',
+        queen: 'qn_default',
+        board: 'bd_default'
+    },
+    customPassExpiry: 0,
+    customEditTarget: 'striker',
+    customSkins: {
+        striker: { name: 'Gaco Kustom VIP', colors: ['#fde047', '#ec4899', '#4c1d95'], ring: '#ffffff', symbol: 'star', symbolColor: '#ffffff' },
+        white: { name: '9 Putih Kustom VIP', colors: ['#ffffff', '#bae6fd', '#0284c7'], ring: '#facc15', symbol: 'diamond', symbolColor: '#0369a1' },
+        black: { name: '9 Hitam Kustom VIP', colors: ['#6b21a8', '#18181b', '#09090b'], ring: '#34d399', symbol: 'triangle', symbolColor: '#34d399' },
+        queen: { name: 'Raja Kustom VIP', colors: ['#fef08a', '#ef4444', '#7f1d1d'], ring: '#fde047', symbol: 'crown', symbolColor: '#fef08a' },
+        board: { name: 'Papan Kustom VIP', surface: ['#fef3c7', '#fcd34d'], frame: '#5c3a21', frameBorder: '#1a0f09', accent: '#b91c1c', line: '#78350f', activeLine: '#b91c1c', symbol: 'star' }
+    }
+};
+
+function hasActiveCustomPass() {
+    return (shopState.customPassExpiry || 0) > Date.now();
+}
+
+function getRemainingPassText() {
+    const rem = Math.max(0, (shopState.customPassExpiry || 0) - Date.now());
+    if (rem <= 0) return 'Tidak Aktif';
+    const days = Math.floor(rem / (24 * 60 * 60 * 1000));
+    const hours = Math.floor((rem % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+    return `${days} Hari ${hours} Jam tersisa`;
+}
+
+function loadShopState() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('karambol_shop_v2'));
+        if (saved) {
+            if (typeof saved.coins === 'number') shopState.coins = saved.coins;
+            if (Array.isArray(saved.owned)) shopState.owned = saved.owned;
+            if (saved.equipped) shopState.equipped = { ...shopState.equipped, ...saved.equipped };
+            if (typeof saved.customPassExpiry === 'number') shopState.customPassExpiry = saved.customPassExpiry;
+            if (saved.customSkins) shopState.customSkins = { ...shopState.customSkins, ...saved.customSkins };
+        }
+    } catch (e) {}
+
+    // Jika VIP Pass 7 hari habis, otomatis kembalikan skin kustom ke bawaan
+    if (!hasActiveCustomPass()) {
+        const fallbackMap = { striker: 'st_default', white: 'wh_default', black: 'bl_default', queen: 'qn_default', board: 'bd_default' };
+        Object.keys(fallbackMap).forEach(cat => {
+            if (String(shopState.equipped[cat]).startsWith('custom_')) {
+                shopState.equipped[cat] = fallbackMap[cat];
+            }
+        });
+    }
+    updateCoinDisplays();
+}
+
+function saveShopState() {
+    try {
+        localStorage.setItem('karambol_shop_v2', JSON.stringify({
+            coins: shopState.coins,
+            owned: shopState.owned,
+            equipped: shopState.equipped,
+            customPassExpiry: shopState.customPassExpiry,
+            customSkins: shopState.customSkins
+        }));
+    } catch (e) {}
+    updateCoinDisplays();
+}
+
+function updateCoinDisplays() {
+    const lobbyCoin = document.getElementById('lobby-coin-balance');
+    const shopCoin = document.getElementById('shop-coin-balance');
+    if (lobbyCoin) lobbyCoin.innerText = shopState.coins;
+    if (shopCoin) shopCoin.innerText = shopState.coins;
+}
+
+function getEquippedSkin(category) {
+    const eqId = shopState.equipped[category];
+    if (String(eqId).startsWith('custom_') && hasActiveCustomPass()) {
+        return shopState.customSkins[category];
+    }
+    const list = SHOP_CATALOG[category] || [];
+    return list.find(i => i.id === eqId) || list[0];
+}
+
+function drawDiscSymbol(ctx, symbol, radius, color) {
+    if (!symbol || symbol === 'none') return;
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.5, radius * 0.1);
+    const s = radius * 0.45;
+
+    if (symbol === 'star') {
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+            const r = i % 2 === 0 ? s : s * 0.45;
+            const a = (i * Math.PI) / 5 - Math.PI / 2;
+            const px = Math.cos(a) * r;
+            const py = Math.sin(a) * r;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+    } else if (symbol === 'triangle') {
+        ctx.beginPath();
+        for (let i = 0; i < 3; i++) {
+            const a = (i * 2 * Math.PI) / 3 - Math.PI / 2;
+            const px = Math.cos(a) * s;
+            const py = Math.sin(a) * s;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+    } else if (symbol === 'diamond') {
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.75, 0);
+        ctx.lineTo(0, s);
+        ctx.lineTo(-s * 0.75, 0);
+        ctx.closePath();
+        ctx.fill();
+    } else if (symbol === 'crown') {
+        ctx.beginPath();
+        ctx.moveTo(-s * 0.85, s * 0.55);
+        ctx.lineTo(-s * 0.85, -s * 0.35);
+        ctx.lineTo(-s * 0.35, s * 0.1);
+        ctx.lineTo(0, -s * 0.6);
+        ctx.lineTo(s * 0.35, s * 0.1);
+        ctx.lineTo(s * 0.85, -s * 0.35);
+        ctx.lineTo(s * 0.85, s * 0.55);
+        ctx.closePath();
+        ctx.fill();
+    } else if (symbol === 'sun') {
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+        for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * s * 0.65, Math.sin(a) * s * 0.65);
+            ctx.lineTo(Math.cos(a) * s * 0.98, Math.sin(a) * s * 0.98);
+            ctx.stroke();
+        }
+    } else if (symbol === 'bolt') {
+        ctx.beginPath();
+        ctx.moveTo(s * 0.15, -s * 0.9);
+        ctx.lineTo(-s * 0.5, s * 0.1);
+        ctx.lineTo(-s * 0.05, s * 0.1);
+        ctx.lineTo(-s * 0.2, s * 0.9);
+        ctx.lineTo(s * 0.55, -s * 0.1);
+        ctx.lineTo(s * 0.08, -s * 0.1);
+        ctx.closePath();
+        ctx.fill();
+    } else if (symbol === 'hexagon') {
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3 - Math.PI / 6;
+            const px = Math.cos(a) * s * 0.85;
+            const py = Math.sin(a) * s * 0.85;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+    } else if (symbol === 'moon') {
+        ctx.beginPath();
+        ctx.arc(0, 0, s * 0.8, 0.25 * Math.PI, 1.75 * Math.PI);
+        ctx.arc(s * 0.35, 0, s * 0.65, 1.65 * Math.PI, 0.35 * Math.PI, true);
+        ctx.closePath();
+        ctx.fill();
+    } else if (symbol === 'heart') {
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.8);
+        ctx.bezierCurveTo(-s * 1.1, s * 0.1, -s * 0.85, -s * 0.75, 0, -s * 0.25);
+        ctx.bezierCurveTo(s * 0.85, -s * 0.75, s * 1.1, s * 0.1, 0, s * 0.8);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.restore();
+}
+
+// ============================================================================
+// SISTEM AUDIO SINTETIS (WEB AUDIO API)
+// ============================================================================
+const AudioEngine = {
+    ctx: null,
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    },
+    playHit(intensity) {
+        if (!this.ctx) return;
+        const vol = Math.min(Math.max(intensity / 25, 0.05), 1);
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(180 + vol * 140, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(55, this.ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(vol * 0.7, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.08);
+    },
+    playPocket() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.exponentialRampToValueAtTime(36, now + 0.045);
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.045);
+    },
+    playFoul() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, this.ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(95, this.ctx.currentTime + 0.25);
+        gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.25);
+    }
+};
+
+// ============================================================================
+// KONSTANTA & VARIABEL PAPAN KARAMBOL LOKAL INDONESIA
+// ============================================================================
+const canvas = document.getElementById('carromCanvas');
+const ctx = canvas.getContext('2d');
+const slider = document.getElementById('striker-slider');
+
+const LOGICAL_SIZE = 700;
+const FRAME_WIDTH = 44;
+const POCKET_RADIUS = 27;
+const PIECE_RADIUS = 15.5;
+const STRIKER_RADIUS = 20.5;
+const FRICTION = 0.988;
+const WALL_BOUNCE = 0.82;
+const PIECE_BOUNCE = 0.92;
+const STOP_THRESHOLD = 0.14;
+const MAX_PULL_DIST = 140;
+const MAX_SHOT_SPEED = 62;
+
+const BASELINE_DIST = 115;
+const BASELINE_START = 155;
+const BASELINE_END = LOGICAL_SIZE - 155;
+
+const POCKETS = [
+    { x: FRAME_WIDTH + POCKET_RADIUS - 3, y: FRAME_WIDTH + POCKET_RADIUS - 3 },
+    { x: LOGICAL_SIZE - FRAME_WIDTH - POCKET_RADIUS + 3, y: FRAME_WIDTH + POCKET_RADIUS - 3 },
+    { x: FRAME_WIDTH + POCKET_RADIUS - 3, y: LOGICAL_SIZE - FRAME_WIDTH - POCKET_RADIUS + 3 },
+    { x: LOGICAL_SIZE - FRAME_WIDTH - POCKET_RADIUS + 3, y: LOGICAL_SIZE - FRAME_WIDTH - POCKET_RADIUS + 3 }
+];
+
+let pieces = [];
+let striker = null;
+
+// Konfigurasi Aturan Lokal Indonesia
+let gameFormat = '1v1_BOT'; // '1v1_BOT', '1v1_PVP', '2v2_PVP', 'ONLINE'
+let botDifficulty = 'MEDIUM'; // 'VERY_EASY', 'EASY', 'MEDIUM', 'HARD', 'EXPERT'
+let winMode = 'HABIS'; // 'HABIS' atau 'WAKTU'
+let timeRemaining = 900; // 15 menit dalam detik
+let timerInterval = null;
+
+// Status Multiplayer Online
+let onlineState = {
+    roomCode: '',
+    role: 'host', // 'host' atau 'guest'
+    myColor: 'white',
+    connected: false,
+    pollTimer: null,
+    lastSeq: 0,
+    channel: null,
+    opponentSkins: null
+};
+
+const BOT_PROFILES = {
+    VERY_EASY: { label: 'AI Sangat Mudah', jitter: 0.45, powerMin: 18, powerMax: 44, smartAim: false, scanSteps: 1, avoidObstacles: false, minDot: -0.2 },
+    EASY:      { label: 'AI Mudah',        jitter: 0.22, powerMin: 26, powerMax: 48, smartAim: true,  scanSteps: 3, avoidObstacles: false, minDot: 0.10 },
+    MEDIUM:    { label: 'AI Menengah',     jitter: 0.085, powerMin: 32, powerMax: 52, smartAim: true, scanSteps: 5, avoidObstacles: true,  minDot: 0.25 },
+    HARD:      { label: 'AI Agak Sulit',   jitter: 0.025, powerMin: 36, powerMax: 56, smartAim: true, scanSteps: 7, avoidObstacles: true,  minDot: 0.38 },
+    EXPERT:    { label: 'AI Sulit',        jitter: 0.000, powerMin: 40, powerMax: 60, smartAim: true, scanSteps: 11, avoidObstacles: true, minDot: 0.52 }
+};
+
+let teams = {
+    white: {
+        name: 'Tim Putih',
+        score: 0,
+        pocketedCount: 0,
+        debt: 0,
+        terketUnlocked: false, // Wajib pantul dinding awal sebelum tembak langsung
+        queenPocketed: false
+    },
+    black: {
+        name: 'Tim Hitam',
+        score: 0,
+        pocketedCount: 0,
+        debt: 0,
+        terketUnlocked: false,
+        queenPocketed: false
+    }
+};
+
+let currentTeam = 'white';
+let seatIndex = 0; // 0: Bawah, 1: Atas, 2: Kanan, 3: Kiri
+let isBoardFlipped = false; // Sudut pandang lokal (tidak mempengaruhi lawan)
+let gameState = 'SETUP'; // SETUP, AIMING, MOVING, BOT_THINKING, WAITING_ONLINE, GAMEOVER
+let hasActiveMatch = false;
+let isDragging = false;
+let dragCurrent = { x: 0, y: 0 };
+let isBreakShot = true;
+let consecutiveTurnPockets = 0;
+
+// Pelacakan Kejadian dalam 1 Giliran (Shot Tracking)
+let shotEvents = {
+    pocketedPieces: [],
+    strikerPocketed: false,
+    wallBouncedBeforeFirstHit: false,
+    firstHitOccurred: false,
+    shotStartPos: { x: 0, y: 0 },
+    seatAtShot: 0
+};
+
+// ============================================================================
+// NAVIGASI SETUP, SUIT & PENGATURAN MODE
+// ============================================================================
+function selectFormat(fmt) {
+    gameFormat = fmt;
+    document.querySelectorAll('.fmt-btn').forEach(btn => {
+        btn.className = 'fmt-btn btn-wood text-white font-semibold py-2 rounded-lg';
+    });
+    const activeBtn = document.getElementById(`fmt-${fmt}`);
+    if (activeBtn) {
+        activeBtn.className = 'fmt-btn bg-amber-500 text-black font-bold py-2 rounded-lg border border-amber-300';
+    }
+
+    // Tampilkan/sembunyikan panel AI atau Online Room
+    document.getElementById('bot-difficulty-box').classList.toggle('hidden', fmt !== '1v1_BOT');
+    document.getElementById('online-room-box').classList.toggle('hidden', fmt !== 'ONLINE');
+    document.getElementById('suit-section').classList.toggle('hidden', fmt === 'ONLINE');
+
+    if (fmt === '1v1_BOT') {
+        const diffLabel = BOT_PROFILES[botDifficulty].label;
+        document.getElementById('p1-name').innerText = 'Anda (Putih)';
+        document.getElementById('p2-name').innerText = `${diffLabel} (Hitam)`;
+    } else if (fmt === '1v1_PVP') {
+        document.getElementById('p1-name').innerText = 'Pemain 1 (Putih)';
+        document.getElementById('p2-name').innerText = 'Pemain 2 (Hitam)';
+    } else if (fmt === '2v2_PVP') {
+        document.getElementById('p1-name').innerText = 'Tim A (Putih)';
+        document.getElementById('p2-name').innerText = 'Tim B (Hitam)';
+    } else if (fmt === 'ONLINE') {
+        document.getElementById('p1-name').innerText = 'Host (Putih)';
+        document.getElementById('p2-name').innerText = 'Tamu (Hitam)';
+    }
+}
+
+function selectBotDifficulty(diff) {
+    botDifficulty = diff;
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.className = 'diff-btn btn-wood text-white py-1.5 px-1 rounded font-semibold leading-tight';
+    });
+    const activeBtn = document.getElementById(`diff-${diff}`);
+    if (activeBtn) {
+        activeBtn.className = 'diff-btn bg-amber-500 text-black py-1.5 px-1 rounded font-bold border border-amber-300 leading-tight';
+    }
+    if (gameFormat === '1v1_BOT') {
+        document.getElementById('p2-name').innerText = `${BOT_PROFILES[diff].label} (Hitam)`;
+    }
+}
+
+function selectWinMode(mode) {
+    winMode = mode;
+    document.querySelectorAll('.winmode-btn').forEach(btn => {
+        btn.className = 'winmode-btn btn-wood text-white font-semibold py-2 rounded-lg';
+    });
+    document.getElementById(`win-${mode}`).className = 'winmode-btn bg-amber-500 text-black font-bold py-2 rounded-lg border border-amber-300';
+}
+
+function playSuit(playerChoice) {
+    AudioEngine.init();
+    const choices = ['batu', 'gunting', 'kertas'];
+    const labels = { batu: '✊ Batu', gunting: '✌️ Gunting', kertas: '✋ Kertas' };
+    const oppChoice = choices[Math.floor(Math.random() * 3)];
+
+    const resultBox = document.getElementById('suit-result');
+    const msgEl = document.getElementById('suit-msg');
+    const choiceBox = document.getElementById('color-choice-box');
+    resultBox.classList.remove('hidden');
+
+    if (playerChoice === oppChoice) {
+        msgEl.className = 'font-bold text-amber-400 mb-2';
+        msgEl.innerText = `Seri! Kamu: ${labels[playerChoice]} vs Lawan: ${labels[oppChoice]}. Suit lagi!`;
+        choiceBox.classList.add('hidden');
+        return;
+    }
+
+    const playerWins =
+        (playerChoice === 'batu' && oppChoice === 'gunting') ||
+        (playerChoice === 'gunting' && oppChoice === 'kertas') ||
+        (playerChoice === 'kertas' && oppChoice === 'batu');
+
+    if (playerWins) {
+        msgEl.className = 'font-bold text-emerald-400 mb-2';
+        msgEl.innerText = `Menang Suit! (${labels[playerChoice]} vs ${labels[oppChoice]}). Pilih warna bidak & Break:`;
+        choiceBox.classList.remove('hidden');
+    } else {
+        msgEl.className = 'font-bold text-red-400 mb-2';
+        msgEl.innerText = `Kalah Suit! (${labels[playerChoice]} vs ${labels[oppChoice]}). Lawan memilih Putih & melakukan Break...`;
+        choiceBox.classList.add('hidden');
+        setTimeout(() => {
+            startMatchWithColor('white', true);
+        }, 1400);
+    }
+}
+
+function startMatchWithColor(breakColor, oppWonSuit = false) {
+    document.getElementById('setup-modal').classList.add('hidden');
+    document.getElementById('suit-result').classList.add('hidden');
+    hasActiveMatch = true;
+    initBoard(breakColor, oppWonSuit);
+}
+
+function openSetupModal() {
+    document.getElementById('win-modal').classList.add('hidden');
+    document.getElementById('suit-result').classList.add('hidden');
+    const resumeBtn = document.getElementById('btn-resume-game');
+    if (resumeBtn) {
+        resumeBtn.classList.toggle('hidden', !hasActiveMatch || gameState === 'GAMEOVER');
+    }
+    document.getElementById('setup-modal').classList.remove('hidden');
+}
+
+function closeSetupModal() {
+    document.getElementById('setup-modal').classList.add('hidden');
+}
+
+function toggleBoardFlip() {
+    isBoardFlipped = !isBoardFlipped;
+    incrementAchievementStat('boardFlipCount', 1);
+    updateUI();
+    showToast(isBoardFlipped ? "🔄 Sudut pandang papan diputar 180° (Khusus layarmu)" : "🔄 Sudut pandang papan normal");
+}
+
+function openRulesModal() {
+    document.getElementById('rules-modal').classList.remove('hidden');
+}
+
+function closeRulesModal() {
+    document.getElementById('rules-modal').classList.add('hidden');
+}
+
+// ============================================================================
+// TOKO SKIN & KOLEKSI BIDAK + STUDIO KUSTOM VIP (1 MINGGU)
+// ============================================================================
+function openShopModal() {
+    loadShopState();
+    switchShopTab(shopState.currentTab || 'striker');
+    document.getElementById('shop-modal').classList.remove('hidden');
+}
+
+function closeShopModal() {
+    document.getElementById('shop-modal').classList.add('hidden');
+}
+
+function switchShopTab(tab) {
+    shopState.currentTab = tab;
+    document.querySelectorAll('.shop-tab').forEach(btn => {
+        btn.className = btn.id === 'tab-custom'
+            ? 'shop-tab btn-wood text-amber-300 font-extrabold py-2 px-1 rounded-lg leading-tight'
+            : 'shop-tab btn-wood text-white font-semibold py-2 px-1 rounded-lg leading-tight';
+    });
+    const activeTab = document.getElementById(`tab-${tab}`);
+    if (activeTab) {
+        activeTab.className = 'shop-tab bg-amber-500 text-black font-bold py-2 px-1 rounded-lg border border-amber-300 leading-tight';
+    }
+
+    const grid = document.getElementById('shop-items-grid');
+    const studio = document.getElementById('shop-custom-studio');
+    if (tab === 'custom') {
+        grid.classList.add('hidden');
+        studio.classList.remove('hidden');
+        renderCustomStudio();
+    } else {
+        studio.classList.add('hidden');
+        grid.classList.remove('hidden');
+        renderShopItems(tab);
+    }
+}
+
+function renderShopItems(category) {
+    const grid = document.getElementById('shop-items-grid');
+    if (!grid) return;
+    const items = SHOP_CATALOG[category] || [];
+    const equippedId = shopState.equipped[category];
+
+    grid.innerHTML = items.map(item => {
+        const isOwned = shopState.owned.includes(item.id);
+        const isEquipped = equippedId === item.id;
+        let previewHtml = '';
+
+        if (category === 'board') {
+            const symMap = { star: '★', diamond: '◆', hexagon: '⬡', heart: '♥', crown: '♛', moon: '☾', sun: '☀', bolt: '⚡', triangle: '▲', none: '' };
+            const symChar = symMap[item.symbol] || '';
+            previewHtml = `
+                <div class="w-12 h-12 rounded-xl shrink-0 shadow-inner flex items-center justify-center relative border-2"
+                     style="background: linear-gradient(135deg, ${item.surface[0]}, ${item.surface[1]}); border-color: ${item.frame}; box-shadow: inset 0 0 0 2px ${item.frameBorder};">
+                    <div class="w-6 h-6 rounded-full border flex items-center justify-center text-[11px] font-bold"
+                         style="border-color: ${item.accent}; color: ${item.accent};">
+                        ${symChar}
+                    </div>
+                </div>
+            `;
+        } else {
+            const grad = `radial-gradient(circle at 32% 30%, ${item.colors[0]}, ${item.colors[1]} 65%, ${item.colors[2]})`;
+            const symMap = { star: '★', triangle: '▲', diamond: '◆', crown: '♛', sun: '☀', bolt: '⚡', hexagon: '⬡', moon: '☾', heart: '♥', none: '' };
+            const symChar = symMap[item.symbol] || '';
+            previewHtml = `
+                <div class="w-12 h-12 rounded-full shrink-0 shadow-md flex items-center justify-center relative border-2"
+                     style="background: ${grad}; border-color: ${item.ring};">
+                    <span style="color: ${item.symbolColor}; font-size: 16px; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,0.45);">${symChar}</span>
+                </div>
+            `;
+        }
+
+        let btnHtml = '';
+        if (isEquipped) {
+            btnHtml = `<span class="px-2.5 py-1.5 rounded-lg bg-emerald-900/80 border border-emerald-500 text-emerald-300 text-[11px] font-bold">✓ Dipakai</span>`;
+        } else if (isOwned) {
+            btnHtml = `<button type="button" onclick="equipShopItem('${category}', '${item.id}')" class="btn-wood px-3 py-1.5 rounded-lg text-white text-[11px] font-bold">Pakai</button>`;
+        } else {
+            const canAfford = shopState.coins >= item.price;
+            btnHtml = `<button type="button" onclick="buyShopItem('${category}', '${item.id}')" class="${canAfford ? 'bg-amber-500 hover:bg-amber-400 text-black' : 'bg-gray-700 text-gray-400'} px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition">🪙 ${item.price}</button>`;
+        }
+
+        return `
+            <div class="bg-[#1a0f09] border ${isEquipped ? 'border-emerald-500' : 'border-[#5c3a21]'} rounded-xl p-3 flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    ${previewHtml}
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-amber-200 truncate">${item.name}</div>
+                        <div class="text-[10px] text-gray-400 leading-tight line-clamp-2">${item.desc}</div>
+                    </div>
+                </div>
+                <div class="shrink-0">${btnHtml}</div>
+            </div>
+        `;
+    }).join('');
+}
+
+function buyShopItem(category, itemId) {
+    const items = SHOP_CATALOG[category] || [];
+    const item = items.find(i => i.id === itemId);
+    if (!item || shopState.owned.includes(itemId)) return;
+
+    if (shopState.coins < item.price) {
+        AudioEngine.playFoul();
+        showToast('❌ Koin tidak cukup! Mainkan pertandingan untuk mendapat koin.');
+        return;
+    }
+
+    shopState.coins -= item.price;
+    shopState.owned.push(itemId);
+    shopState.equipped[category] = itemId;
+    saveShopState();
+    syncProgressToPortal();
+    incrementAchievementStat('ownedSkinsCount', 1);
+    broadcastOnlineSkins();
+    AudioEngine.playPocket();
+    showToast(`🎉 Berhasil membeli & memakai "${item.name}"!`);
+    renderShopItems(category);
+}
+
+function equipShopItem(category, itemId) {
+    if (!shopState.owned.includes(itemId)) return;
+    shopState.equipped[category] = itemId;
+    saveShopState();
+    syncProgressToPortal();
+    broadcastOnlineSkins();
+    showToast('✨ Tampilan berhasil diganti!');
+    renderShopItems(category);
+}
+
+function buyCustomVipPass() {
+    if (shopState.coins < VIP_PASS_PRICE) {
+        AudioEngine.playFoul();
+        showToast(`❌ Koin kurang! Butuh ${VIP_PASS_PRICE} 🪙 atau gunakan tombol VIP Pass Portal.`);
+        return;
+    }
+    shopState.coins -= VIP_PASS_PRICE;
+    shopState.customPassExpiry = Date.now() + VIP_PASS_DURATION_MS;
+    saveShopState();
+    syncProgressToPortal();
+    AudioEngine.playPocket();
+    showToast('👑 VIP Pass Aktif selama 7 Hari! Bebas kustom warna & simbol!');
+    renderCustomStudio();
+}
+
+function selectCustomTarget(target) {
+    shopState.customEditTarget = target;
+    renderCustomStudio();
+}
+
+function updateCustomSkinField(field, value) {
+    const t = shopState.customEditTarget;
+    const obj = shopState.customSkins[t];
+    if (!obj) return;
+    if (t === 'board') {
+        if (field === 'surface0') obj.surface[0] = value;
+        else if (field === 'surface1') obj.surface[1] = value;
+        else if (field === 'frame') {
+            obj.frame = value;
+            obj.frameBorder = '#1a0f09';
+        } else if (field === 'accent') {
+            obj.accent = value;
+            obj.activeLine = value;
+        } else if (field === 'symbol') {
+            obj.symbol = value;
+        }
+    } else {
+        if (field === 'color0') obj.colors[0] = value;
+        else if (field === 'color1') obj.colors[1] = value;
+        else if (field === 'color2') obj.colors[2] = value;
+        else if (field === 'ring') obj.ring = value;
+        else if (field === 'symbol') obj.symbol = value;
+        else if (field === 'symbolColor') obj.symbolColor = value;
+    }
+    saveShopState();
+    renderCustomStudio();
+}
+
+function applyCustomSkin(target) {
+    if (!hasActiveCustomPass()) {
+        showToast('⚠️ VIP Pass 1 Minggu Anda sudah habis. Perpanjang untuk memakai kustom!');
+        renderCustomStudio();
+        return;
+    }
+    shopState.equipped[target] = `custom_${target}`;
+    saveShopState();
+    broadcastOnlineSkins();
+    AudioEngine.playPocket();
+    showToast('🎨 Skin Kustom VIP berhasil dipasang ke arena!');
+    renderCustomStudio();
+}
+
+function renderCustomStudio() {
+    const studio = document.getElementById('shop-custom-studio');
+    if (!studio) return;
+
+    if (!hasActiveCustomPass()) {
+        studio.innerHTML = `
+            <div class="bg-gradient-to-br from-[#1a0f09] to-[#2e180b] border-2 border-amber-500/80 rounded-2xl p-5 text-center">
+                <div class="text-4xl mb-2">👑🎨</div>
+                <h4 class="text-base sm:text-lg font-extrabold text-amber-400 mb-1">VIP PASS STUDIO KUSTOM (7 HARI)</h4>
+                <p class="text-xs text-amber-100/80 max-w-md mx-auto mb-3 leading-relaxed">
+                    Dapatkan akses penuh selama <strong>1 Minggu (7 Hari)</strong> untuk meracik warna gradien, warna bingkai, dan simbol sendiri pada <strong>1 Gaco, 9 Putih, 9 Hitam, 1 Raja, dan Papan Karambol</strong>!
+                </p>
+                <div class="inline-block bg-[#120a05] border border-amber-500/40 rounded-xl px-4 py-2 mb-4 text-[11px] text-amber-300">
+                    ⏳ Masa Aktif: <strong>7 Hari (168 Jam)</strong> sejak pembelian
+                </div>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button type="button" onclick="buyCustomVipPass()" class="${shopState.coins >= VIP_PASS_PRICE ? 'bg-amber-500 hover:bg-amber-400 text-black' : 'bg-gray-700 text-gray-300'} font-extrabold px-5 py-2.5 rounded-xl text-xs sm:text-sm shadow-lg transition">
+                        Beli dengan Koin — 🪙 ${VIP_PASS_PRICE}
+                    </button>
+                    <button type="button" onclick="buyPortalVipPass()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-5 py-2.5 rounded-xl text-xs sm:text-sm shadow-lg transition">
+                        💳 Dompet Portal — Rp 15.000
+                    </button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
+    const t = shopState.customEditTarget || 'striker';
+    const data = shopState.customSkins[t];
+    const isEquipped = shopState.equipped[t] === `custom_${t}`;
+    const symMap = { none: 'Polos', star: '★ Bintang', triangle: '▲ Segitiga', diamond: '◆ Berlian', crown: '♛ Mahkota', sun: '☀ Surya', bolt: '⚡ Petir', hexagon: '⬡ Segienam', moon: '☾ Bulan', heart: '♥ Hati' };
+    const symIcon = { none: '', star: '★', triangle: '▲', diamond: '◆', crown: '♛', sun: '☀', bolt: '⚡', hexagon: '⬡', moon: '☾', heart: '♥' }[data.symbol] || '';
+
+    const targetTabs = [
+        { key: 'striker', label: '1 Gaco' },
+        { key: 'white', label: '9 Putih' },
+        { key: 'black', label: '9 Hitam' },
+        { key: 'queen', label: '1 Raja' },
+        { key: 'board', label: 'Papan' }
+    ].map(item => `
+        <button type="button" onclick="selectCustomTarget('${item.key}')" class="py-1.5 px-2 rounded-lg text-[11px] font-bold ${t === item.key ? 'bg-emerald-500 text-black' : 'btn-wood text-white'}">
+            ${item.label}
+        </button>
+    `).join('');
+
+    let previewBox = '';
+    let controlsHtml = '';
+
+    if (t === 'board') {
+        previewBox = `
+            <div class="w-20 h-20 rounded-2xl mx-auto flex items-center justify-center border-4 shadow-lg"
+                 style="background: linear-gradient(135deg, ${data.surface[0]}, ${data.surface[1]}); border-color: ${data.frame};">
+                <div class="w-10 h-10 rounded-full border-2 flex items-center justify-center text-base font-bold"
+                     style="border-color: ${data.accent}; color: ${data.accent};">
+                    ${symIcon}
+                </div>
+            </div>
+        `;
+        controlsHtml = `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <label class="bg-[#120a05] p-2 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Tengah Papan</span>
+                    <input type="color" value="${data.surface[0]}" onchange="updateCustomSkinField('surface0', this.value)" class="w-full h-7 rounded cursor-pointer bg-transparent">
+                </label>
+                <label class="bg-[#120a05] p-2 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Tepi Papan</span>
+                    <input type="color" value="${data.surface[1]}" onchange="updateCustomSkinField('surface1', this.value)" class="w-full h-7 rounded cursor-pointer bg-transparent">
+                </label>
+                <label class="bg-[#120a05] p-2 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Bingkai Kayu</span>
+                    <input type="color" value="${data.frame}" onchange="updateCustomSkinField('frame', this.value)" class="w-full h-7 rounded cursor-pointer bg-transparent">
+                </label>
+                <label class="bg-[#120a05] p-2 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Garis & Ornamen</span>
+                    <input type="color" value="${data.accent}" onchange="updateCustomSkinField('accent', this.value)" class="w-full h-7 rounded cursor-pointer bg-transparent">
+                </label>
+            </div>
+        `;
+    } else {
+        const grad = `radial-gradient(circle at 32% 30%, ${data.colors[0]}, ${data.colors[1]} 65%, ${data.colors[2]})`;
+        previewBox = `
+            <div class="w-20 h-20 rounded-full mx-auto flex items-center justify-center border-4 shadow-lg"
+                 style="background: ${grad}; border-color: ${data.ring};">
+                <span style="color: ${data.symbolColor}; font-size: 26px; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">${symIcon}</span>
+            </div>
+        `;
+        controlsHtml = `
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 text-[10px]">
+                <label class="bg-[#120a05] p-1.5 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Kilau</span>
+                    <input type="color" value="${data.colors[0]}" onchange="updateCustomSkinField('color0', this.value)" class="w-full h-6 rounded cursor-pointer bg-transparent">
+                </label>
+                <label class="bg-[#120a05] p-1.5 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Utama</span>
+                    <input type="color" value="${data.colors[1]}" onchange="updateCustomSkinField('color1', this.value)" class="w-full h-6 rounded cursor-pointer bg-transparent">
+                </label>
+                <label class="bg-[#120a05] p-1.5 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Bayangan</span>
+                    <input type="color" value="${data.colors[2]}" onchange="updateCustomSkinField('color2', this.value)" class="w-full h-6 rounded cursor-pointer bg-transparent">
+                </label>
+                <label class="bg-[#120a05] p-1.5 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Cincin</span>
+                    <input type="color" value="${data.ring}" onchange="updateCustomSkinField('ring', this.value)" class="w-full h-6 rounded cursor-pointer bg-transparent">
+                </label>
+                <label class="bg-[#120a05] p-1.5 rounded-lg border border-[#5c3a21] flex flex-col items-center gap-1">
+                    <span class="text-gray-300">Simbol</span>
+                    <input type="color" value="${data.symbolColor}" onchange="updateCustomSkinField('symbolColor', this.value)" class="w-full h-6 rounded cursor-pointer bg-transparent">
+                </label>
+            </div>
+        `;
+    }
+
+    const symbolOptions = Object.keys(symMap).map(k =>
+        `<option value="${k}" ${data.symbol === k ? 'selected' : ''}>${symMap[k]}</option>`
+    ).join('');
+
+    studio.innerHTML = `
+        <div class="bg-[#1a0f09] border border-emerald-500/60 rounded-2xl p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-3 py-1.5 text-[11px]">
+                <span class="font-bold text-emerald-300">👑 VIP Pass Aktif</span>
+                <span class="text-amber-300 font-semibold">⏳ ${getRemainingPassText()}</span>
+            </div>
+
+            <div class="grid grid-cols-5 gap-1.5">${targetTabs}</div>
+
+            <div class="flex flex-col sm:flex-row items-center gap-4 bg-[#120a05] border border-[#5c3a21] rounded-xl p-3">
+                <div class="shrink-0 text-center">
+                    ${previewBox}
+                    <div class="text-[10px] text-amber-300 font-bold mt-1">${data.name}</div>
+                </div>
+                <div class="flex-1 w-full space-y-2.5">
+                    ${controlsHtml}
+                    <div class="flex items-center gap-2">
+                        <select onchange="updateCustomSkinField('symbol', this.value)" class="flex-1 bg-[#2b1a10] border border-[#5c3a21] rounded-lg px-2.5 py-2 text-xs text-amber-200 font-semibold focus:outline-none">
+                            ${symbolOptions}
+                        </select>
+                        <button type="button" onclick="applyCustomSkin('${t}')" class="${isEquipped ? 'bg-emerald-600 text-white' : 'bg-amber-500 hover:bg-amber-400 text-black'} px-4 py-2 rounded-lg text-xs font-extrabold shadow">
+                            ${isEquipped ? '✓ Sedang Dipakai' : 'Pasang Kustom'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+// ============================================================================
+// MULTIPLAYER ONLINE ENGINE (APPS SCRIPT + BROADCAST CHANNEL FALLBACK)
+// ============================================================================
+function generateRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+}
+
+function getMyEquippedSkinsPayload() {
+    return {
+        striker: getEquippedSkin('striker'),
+        white: getEquippedSkin('white'),
+        black: getEquippedSkin('black'),
+        queen: getEquippedSkin('queen')
+    };
+}
+
+function broadcastOnlineSkins() {
+    if (gameFormat === 'ONLINE' && onlineState.connected) {
+        sendOnlineEvent({
+            type: 'SKIN_SYNC',
+            role: onlineState.role,
+            skins: getMyEquippedSkinsPayload()
+        });
+    }
+}
+
+function getActiveSkinFor(type, ownerRole = null) {
+    if (gameFormat === 'ONLINE' && ownerRole && ownerRole !== onlineState.role && onlineState.opponentSkins && onlineState.opponentSkins[type]) {
+        return onlineState.opponentSkins[type];
+    }
+    return getEquippedSkin(type);
+}
+
+function createOnlineRoom() {
+    AudioEngine.init();
+    const code = generateRoomCode();
+    onlineState.roomCode = code;
+    onlineState.role = 'host';
+    onlineState.myColor = 'white';
+    onlineState.connected = false;
+    onlineState.lastSeq = 0;
+
+    document.getElementById('room-info-display').classList.remove('hidden');
+    document.getElementById('active-room-code').innerText = code;
+    document.getElementById('room-wait-text').innerText = 'Menunggu lawan bergabung ke room...';
+    document.getElementById('online-status-badge').innerText = 'Menunggu Lawan';
+
+    setupOnlineChannel(code);
+
+    if (APPS_SCRIPT_URL) {
+        fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'createRoom', roomCode: code, skins: getMyEquippedSkinsPayload() })
+        }).catch(() => {});
+    }
+    startOnlinePolling();
+    showToast(`Room ${code} dibuat! Bagikan kodenya ke lawan.`);
+}
+
+function joinOnlineRoom() {
+    AudioEngine.init();
+    const code = document.getElementById('join-room-input').value.trim().toUpperCase();
+    if (code.length < 4) {
+        showToast('Masukkan 6 digit Kode Room yang valid!');
+        return;
+    }
+    onlineState.roomCode = code;
+    onlineState.role = 'guest';
+    onlineState.myColor = 'black';
+    onlineState.connected = true;
+    onlineState.lastSeq = 0;
+
+    document.getElementById('online-status-badge').innerText = 'Terhubung';
+    setupOnlineChannel(code);
+
+    if (APPS_SCRIPT_URL) {
+        fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'joinRoom', roomCode: code, skins: getMyEquippedSkinsPayload() })
+        }).catch(() => {});
+    }
+    sendOnlineEvent({ type: 'PLAYER_JOINED', role: 'guest', skins: getMyEquippedSkinsPayload() });
+    startOnlinePolling();
+
+    document.getElementById('setup-modal').classList.add('hidden');
+    initBoard('white', false);
+    showToast(`Berhasil gabung Room ${code}! Kamu bermain sebagai Hitam.`);
+}
+
+function copyRoomCode() {
+    const code = onlineState.roomCode;
+    if (!code) return;
+    const temp = document.createElement('input');
+    temp.value = code;
+    document.body.appendChild(temp);
+    temp.select();
+    document.execCommand('copy');
+    document.body.removeChild(temp);
+    showToast(`Kode Room ${code} disalin!`);
+}
+
+function setupOnlineChannel(code) {
+    if (onlineState.channel) {
+        try { onlineState.channel.close(); } catch (e) {}
+    }
+    if ('BroadcastChannel' in window) {
+        onlineState.channel = new BroadcastChannel(`karambol_room_${code}`);
+        onlineState.channel.onmessage = (ev) => {
+            if (ev && ev.data) handleIncomingOnlineEvent(ev.data);
+        };
+    }
+}
+
+function sendOnlineEvent(payload) {
+    if (gameFormat !== 'ONLINE' || !onlineState.roomCode) return;
+    payload.seq = Date.now() + Math.random();
+    payload.sender = onlineState.role;
+
+    if (onlineState.channel) {
+        try { onlineState.channel.postMessage(payload); } catch (e) {}
+    }
+    if (APPS_SCRIPT_URL) {
+        fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                action: 'pushRoomEvent',
+                roomCode: onlineState.roomCode,
+                event: payload
+            })
+        }).catch(() => {});
+    }
+}
+
+function startOnlinePolling() {
+    if (onlineState.pollTimer) clearInterval(onlineState.pollTimer);
+    onlineState.pollTimer = setInterval(async () => {
+        if (gameFormat !== 'ONLINE' || !onlineState.roomCode || !APPS_SCRIPT_URL) return;
+        try {
+            const res = await fetch(`${APPS_SCRIPT_URL}?action=pollRoom&roomCode=${encodeURIComponent(onlineState.roomCode)}`);
+            const data = await res.json();
+            if (!data) return;
+
+            if (onlineState.role === 'host' && data.guestSkins && !onlineState.opponentSkins) {
+                onlineState.opponentSkins = data.guestSkins;
+            } else if (onlineState.role === 'guest' && data.hostSkins && !onlineState.opponentSkins) {
+                onlineState.opponentSkins = data.hostSkins;
+            }
+
+            if (onlineState.role === 'host' && data.guestJoined && !onlineState.connected) {
+                onlineState.connected = true;
+                document.getElementById('setup-modal').classList.add('hidden');
+                initBoard('white', false);
+                showToast('Lawan telah bergabung! Giliranmu melakukan Break.');
+            }
+            if (data.lastEvent && data.lastEvent.sender !== onlineState.role && data.lastEvent.seq !== onlineState.lastSeq) {
+                onlineState.lastSeq = data.lastEvent.seq;
+                handleIncomingOnlineEvent(data.lastEvent);
+            }
+        } catch (e) {}
+    }, 1500);
+}
+
+function handleIncomingOnlineEvent(ev) {
+    if (ev.sender === onlineState.role) return;
+
+    if (ev.type === 'PLAYER_JOINED' && onlineState.role === 'host') {
+        if (ev.skins) onlineState.opponentSkins = ev.skins;
+        if (!onlineState.connected) {
+            onlineState.connected = true;
+            document.getElementById('setup-modal').classList.add('hidden');
+            initBoard('white', false);
+            sendOnlineEvent({ type: 'SKIN_SYNC', role: onlineState.role, skins: getMyEquippedSkinsPayload() });
+            showToast('Lawan telah bergabung! Giliranmu melakukan Break.');
+        }
+    } else if (ev.type === 'SKIN_SYNC') {
+        if (ev.skins) onlineState.opponentSkins = ev.skins;
+    } else if (ev.type === 'SLIDER_MOVE' && striker && (gameState === 'WAITING_ONLINE' || gameState === 'AIMING')) {
+        striker.x = ev.x;
+        striker.y = ev.y;
+    } else if (ev.type === 'SHOOT' && striker && gameState !== 'MOVING' && gameState !== 'GAMEOVER') {
+        if (ev.skins) onlineState.opponentSkins = ev.skins;
+        striker.x = ev.x;
+        striker.y = ev.y;
+        striker.vx = ev.vx;
+        striker.vy = ev.vy;
+        resetShotEvents();
+        gameState = 'MOVING';
+        slider.disabled = true;
+    }
+}
+
+// ============================================================================
+// INISIALISASI PAPAN & SUSUNAN BIDAK STANDAR INDONESIA (1 RAJA + 9 PUTIH + 9 HITAM)
+// ============================================================================
+function initBoard(startingColor = 'white', oppWonSuit = false) {
+    pieces = [];
+    const cx = LOGICAL_SIZE / 2;
+    const cy = LOGICAL_SIZE / 2;
+
+    // 1. Raja (Merah) di titik tengah papan
+    pieces.push({ id: 'queen', x: cx, y: cy, vx: 0, vy: 0, radius: PIECE_RADIUS, type: 'queen', pocketed: false });
+
+    // 2. Lingkaran Dalam (6 bidak berselang-seling putih-hitam)
+    const r1 = PIECE_RADIUS * 2.05;
+    for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3;
+        pieces.push({
+            id: `inner_${i}`,
+            x: cx + Math.cos(angle) * r1,
+            y: cy + Math.sin(angle) * r1,
+            vx: 0, vy: 0,
+            radius: PIECE_RADIUS,
+            type: i % 2 === 0 ? 'white' : 'black',
+            pocketed: false
+        });
+    }
+
+    // 3. Lingkaran Luar (12 bidak berselang-seling membentuk formasi penuh 18 bidak)
+    const r2 = PIECE_RADIUS * 4.05;
+    for (let i = 0; i < 12; i++) {
+        const angle = (i * Math.PI) / 6;
+        pieces.push({
+            id: `outer_${i}`,
+            x: cx + Math.cos(angle) * r2,
+            y: cy + Math.sin(angle) * r2,
+            vx: 0, vy: 0,
+            radius: PIECE_RADIUS,
+            type: i % 2 === 0 ? 'white' : 'black',
+            pocketed: false
+        });
+    }
+
+    // Reset Status Tim
+    let p1Label = 'Tim Putih';
+    let p2Label = 'Tim Hitam';
+    if (gameFormat === '1v1_BOT') {
+        const diffLabel = BOT_PROFILES[botDifficulty].label;
+        p1Label = oppWonSuit ? `${diffLabel} (Putih)` : 'Anda (Putih)';
+        p2Label = oppWonSuit ? 'Anda (Hitam)' : `${diffLabel} (Hitam)`;
+    } else if (gameFormat === '1v1_PVP') {
+        p1Label = 'Pemain 1 (Putih)';
+        p2Label = 'Pemain 2 (Hitam)';
+    } else if (gameFormat === '2v2_PVP') {
+        p1Label = 'Tim A (Putih)';
+        p2Label = 'Tim B (Hitam)';
+    } else if (gameFormat === 'ONLINE') {
+        p1Label = onlineState.role === 'host' ? 'Anda (Putih)' : 'Lawan (Putih)';
+        p2Label = onlineState.role === 'guest' ? 'Anda (Hitam)' : 'Lawan (Hitam)';
+    }
+
+    teams = {
+        white: { name: p1Label, score: 0, pocketedCount: 0, debt: 0, terketUnlocked: false, queenPocketed: false },
+        black: { name: p2Label, score: 0, pocketedCount: 0, debt: 0, terketUnlocked: false, queenPocketed: false }
+    };
+
+    document.getElementById('p1-name').innerText = teams.white.name;
+    document.getElementById('p2-name').innerText = teams.black.name;
+
+    currentTeam = startingColor;
+    // Penentuan posisi duduk: Putih di Bawah (0), Hitam di Atas (1)
+    seatIndex = currentTeam === 'white' ? 0 : 1;
+
+    // Jika pemain memilih hitam (vs Bot) atau menjadi Guest (Online), otomatis putar sudut pandang agar gaco pemain tetap di bawah
+    const isHumanBlack = (gameFormat === '1v1_BOT' && teams.black.name.includes('Anda')) ||
+                         (gameFormat === 'ONLINE' && onlineState.role === 'guest');
+    isBoardFlipped = isHumanBlack;
+
+    // Pengaturan Timer Mode Lomba (15 Menit)
+    if (timerInterval) clearInterval(timerInterval);
+    const timerBadge = document.getElementById('timer-badge');
+    if (winMode === 'WAKTU') {
+        timeRemaining = 15 * 60;
+        timerBadge.classList.remove('hidden');
+        updateTimerDisplay();
+        timerInterval = setInterval(() => {
+            if (gameState !== 'GAMEOVER' && gameState !== 'SETUP') {
+                timeRemaining--;
+                updateTimerDisplay();
+                if (timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    endMatchByTime();
+                }
+            }
+        }, 1000);
+    } else {
+        timerBadge.classList.add('hidden');
+    }
+
+    resetShotEvents();
+    isBreakShot = true;
+    consecutiveTurnPockets = 0;
+    setupStriker();
+    updateUI();
+}
+
+function updateTimerDisplay() {
+    const mins = Math.floor(Math.max(0, timeRemaining) / 60);
+    const secs = Math.max(0, timeRemaining) % 60;
+    document.getElementById('timer-badge').innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+function resetShotEvents() {
+    shotEvents = {
+        pocketedPieces: [],
+        strikerPocketed: false,
+        wallBouncedBeforeFirstHit: false,
+        firstHitOccurred: false,
+        shotStartPos: striker ? { x: striker.x, y: striker.y } : { x: 0, y: 0 },
+        seatAtShot: seatIndex
+    };
+}
+
+// ============================================================================
+// PENEMPATAN GACO (STRIKER) SESUAI SISI DUDUK PEMAIN (0:Bawah, 1:Atas, 2:Kanan, 3:Kiri)
+// ============================================================================
+function setupStriker() {
+    const pos = getBaselineCoords(seatIndex, 0);
+    striker = {
+        x: pos.x,
+        y: pos.y,
+        vx: 0,
+        vy: 0,
+        radius: STRIKER_RADIUS
+    };
+    slider.value = 0;
+    resolveStrikerOverlap();
+
+    // Tentukan apakah giliran AI, Online Lawan, atau Pemain Manusia
+    const isBotTurn = gameFormat === '1v1_BOT' && teams[currentTeam].name.includes('AI');
+    const isOnlineOpponentTurn = gameFormat === 'ONLINE' && currentTeam !== onlineState.myColor;
+
+    if (isBotTurn) {
+        gameState = 'BOT_THINKING';
+        slider.disabled = true;
+        setTimeout(executeBotTurn, 900);
+    } else if (isOnlineOpponentTurn) {
+        gameState = 'WAITING_ONLINE';
+        slider.disabled = true;
+    } else {
+        gameState = 'AIMING';
+        slider.disabled = false;
+    }
+}
+
+function getBaselineCoords(seat, ratio) {
+    // ratio dari -1 hingga +1
+    const mid = LOGICAL_SIZE / 2;
+    const halfSpan = (BASELINE_END - BASELINE_START) / 2;
+    const offset = ratio * halfSpan;
+
+    if (seat === 0) return { x: mid + offset, y: LOGICAL_SIZE - BASELINE_DIST }; // Bawah
+    if (seat === 1) return { x: mid - offset, y: BASELINE_DIST };                // Atas
+    if (seat === 2) return { x: LOGICAL_SIZE - BASELINE_DIST, y: mid - offset }; // Kanan
+    return { x: BASELINE_DIST, y: mid + offset };                                // Kiri
+}
+
+function resolveStrikerOverlap() {
+    let attempts = 0;
+    let step = 0.05;
+    let baseVal = parseFloat(slider.value);
+    while (checkStrikerCollision() && attempts < 40) {
+        const dir = attempts % 2 === 0 ? 1 : -1;
+        const mag = Math.ceil((attempts + 1) / 2) * step;
+        const testVal = Math.max(-1, Math.min(1, baseVal + dir * mag));
+        const pos = getBaselineCoords(seatIndex, testVal);
+        striker.x = pos.x;
+        striker.y = pos.y;
+        slider.value = testVal;
+        attempts++;
+    }
+}
+
+function checkStrikerCollision() {
+    for (let p of pieces) {
+        if (!p.pocketed) {
+            const dx = striker.x - p.x;
+            const dy = striker.y - p.y;
+            if (Math.hypot(dx, dy) < striker.radius + p.radius + 1) return true;
+        }
+    }
+    return false;
+}
+
+slider.addEventListener('input', (e) => {
+    if (gameState !== 'AIMING') return;
+    const pos = getBaselineCoords(seatIndex, parseFloat(e.target.value));
+    striker.x = pos.x;
+    striker.y = pos.y;
+    resolveStrikerOverlap();
+    if (gameFormat === 'ONLINE' && currentTeam === onlineState.myColor) {
+        sendOnlineEvent({ type: 'SLIDER_MOVE', x: striker.x, y: striker.y });
+    }
+});
+
+// ============================================================================
+// KONTROL SENTUH & MOUSE (TARIK & LEPAS)
+// ============================================================================
+function getCanvasCoords(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = LOGICAL_SIZE / rect.width;
+    const scaleY = LOGICAL_SIZE / rect.height;
+    let lx = (clientX - rect.left) * scaleX;
+    let ly = (clientY - rect.top) * scaleY;
+    if (isBoardFlipped) {
+        lx = LOGICAL_SIZE - lx;
+        ly = LOGICAL_SIZE - ly;
+    }
+    return { x: lx, y: ly };
+}
+
+function onPointerDown(e) {
+    AudioEngine.init();
+    if (gameState !== 'AIMING') return;
+    if (gameFormat === 'ONLINE' && currentTeam !== onlineState.myColor) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const pos = getCanvasCoords(clientX, clientY);
+
+    if (Math.hypot(pos.x - striker.x, pos.y - striker.y) <= striker.radius * 2.3) {
+        isDragging = true;
+        dragCurrent = { x: pos.x, y: pos.y };
+    }
+}
+
+function onPointerMove(e) {
+    if (!isDragging || gameState !== 'AIMING') return;
+    e.preventDefault();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    dragCurrent = getCanvasCoords(clientX, clientY);
+}
+
+function onPointerUp() {
+    if (!isDragging || gameState !== 'AIMING') return;
+    isDragging = false;
+
+    const dx = striker.x - dragCurrent.x;
+    const dy = striker.y - dragCurrent.y;
+    const pullDist = Math.hypot(dx, dy);
+
+    if (pullDist > 12) {
+        const clampedDist = Math.min(pullDist, MAX_PULL_DIST);
+        const ratio = clampedDist / MAX_PULL_DIST;
+        const curvedPower = Math.pow(ratio, 0.85);
+        const speed = curvedPower * MAX_SHOT_SPEED;
+        const angle = Math.atan2(dy, dx);
+
+        striker.vx = Math.cos(angle) * speed;
+        striker.vy = Math.sin(angle) * speed;
+
+        resetShotEvents();
+        gameState = 'MOVING';
+        slider.disabled = true;
+
+        if (gameFormat === 'ONLINE' && currentTeam === onlineState.myColor) {
+            sendOnlineEvent({
+                type: 'SHOOT',
+                x: striker.x,
+                y: striker.y,
+                vx: striker.vx,
+                vy: striker.vy,
+                skins: getMyEquippedSkinsPayload()
+            });
+        }
+    }
+}
+
+canvas.addEventListener('mousedown', onPointerDown);
+window.addEventListener('mousemove', onPointerMove);
+window.addEventListener('mouseup', onPointerUp);
+canvas.addEventListener('touchstart', onPointerDown, { passive: false });
+window.addEventListener('touchmove', onPointerMove, { passive: false });
+window.addEventListener('touchend', onPointerUp);
+
+// ============================================================================
+// FISIKA PERGERAKAN, PANTULAN DINDING (TERKET) & LUBANG
+// ============================================================================
+function updatePhysics() {
+    if (gameState !== 'MOVING') return;
+
+    const SUB_STEPS = 4;
+    const minWall = FRAME_WIDTH;
+    const maxWall = LOGICAL_SIZE - FRAME_WIDTH;
+
+    for (let step = 0; step < SUB_STEPS; step++) {
+        // 1. Gerakkan Gaco
+        if (striker && !shotEvents.strikerPocketed) {
+            striker.x += striker.vx / SUB_STEPS;
+            striker.y += striker.vy / SUB_STEPS;
+
+            // Pantulan Dinding Gaco (Deteksi Terket)
+            let bouncedWall = false;
+            if (striker.x - striker.radius < minWall) {
+                striker.x = minWall + striker.radius;
+                striker.vx = Math.abs(striker.vx) * WALL_BOUNCE;
+                bouncedWall = true;
+            } else if (striker.x + striker.radius > maxWall) {
+                striker.x = maxWall - striker.radius;
+                striker.vx = -Math.abs(striker.vx) * WALL_BOUNCE;
+                bouncedWall = true;
+            }
+            if (striker.y - striker.radius < minWall) {
+                striker.y = minWall + striker.radius;
+                striker.vy = Math.abs(striker.vy) * WALL_BOUNCE;
+                bouncedWall = true;
+            } else if (striker.y + striker.radius > maxWall) {
+                striker.y = maxWall - striker.radius;
+                striker.vy = -Math.abs(striker.vy) * WALL_BOUNCE;
+                bouncedWall = true;
+            }
+
+            if (bouncedWall) {
+                if (!shotEvents.firstHitOccurred) {
+                    shotEvents.wallBouncedBeforeFirstHit = true;
+                }
+                AudioEngine.playHit(Math.hypot(striker.vx, striker.vy) * 0.4);
+            }
+        }
+
+        // 2. Gerakkan Semua Bidak
+        for (let p of pieces) {
+            if (p.pocketed) continue;
+            p.x += p.vx / SUB_STEPS;
+            p.y += p.vy / SUB_STEPS;
+
+            if (p.x - p.radius < minWall) {
+                p.x = minWall + p.radius;
+                p.vx = Math.abs(p.vx) * WALL_BOUNCE;
+            } else if (p.x + p.radius > maxWall) {
+                p.x = maxWall - p.radius;
+                p.vx = -Math.abs(p.vx) * WALL_BOUNCE;
+            }
+            if (p.y - p.radius < minWall) {
+                p.y = minWall + p.radius;
+                p.vy = Math.abs(p.vy) * WALL_BOUNCE;
+            } else if (p.y + p.radius > maxWall) {
+                p.y = maxWall - p.radius;
+                p.vy = -Math.abs(p.vy) * WALL_BOUNCE;
+            }
+        }
+
+        // 3. Tumbukan Antar Objek (Gaco + Bidak)
+        const activeBodies = [];
+        if (striker && !shotEvents.strikerPocketed) activeBodies.push({ obj: striker, isStriker: true, mass: 2.2 });
+        for (let p of pieces) {
+            if (!p.pocketed) activeBodies.push({ obj: p, isStriker: false, mass: 1.0 });
+        }
+
+        for (let i = 0; i < activeBodies.length; i++) {
+            for (let j = i + 1; j < activeBodies.length; j++) {
+                const A = activeBodies[i];
+                const B = activeBodies[j];
+                const dx = B.obj.x - A.obj.x;
+                const dy = B.obj.y - A.obj.y;
+                const dist = Math.hypot(dx, dy);
+                const minDist = A.obj.radius + B.obj.radius;
+
+                if (dist < minDist && dist > 0.0001) {
+                    if (A.isStriker || B.isStriker) {
+                        shotEvents.firstHitOccurred = true;
+                    }
+                    const nx = dx / dist;
+                    const ny = dy / dist;
+                    const overlap = minDist - dist;
+                    const totalMass = A.mass + B.mass;
+
+                    A.obj.x -= nx * overlap * (B.mass / totalMass);
+                    A.obj.y -= ny * overlap * (B.mass / totalMass);
+                    B.obj.x += nx * overlap * (A.mass / totalMass);
+                    B.obj.y += ny * overlap * (A.mass / totalMass);
+
+                    const rvx = B.obj.vx - A.obj.vx;
+                    const rvy = B.obj.vy - A.obj.vy;
+                    const velAlongNormal = rvx * nx + rvy * ny;
+
+                    if (velAlongNormal < 0) {
+                        const impulse = -(1 + PIECE_BOUNCE) * velAlongNormal / (1 / A.mass + 1 / B.mass);
+                        A.obj.vx -= (impulse / A.mass) * nx;
+                        A.obj.vy -= (impulse / A.mass) * ny;
+                        B.obj.vx += (impulse / B.mass) * nx;
+                        B.obj.vy += (impulse / B.mass) * ny;
+                        AudioEngine.playHit(Math.abs(velAlongNormal));
+                    }
+                }
+            }
+        }
+
+        // 4. Deteksi Lubang (Pockets)
+        for (let pocket of POCKETS) {
+            if (striker && !shotEvents.strikerPocketed) {
+                if (Math.hypot(striker.x - pocket.x, striker.y - pocket.y) < POCKET_RADIUS - 3) {
+                    shotEvents.strikerPocketed = true;
+                    striker.vx = 0;
+                    striker.vy = 0;
+                    AudioEngine.playFoul();
+                }
+            }
+            for (let p of pieces) {
+                if (!p.pocketed && Math.hypot(p.x - pocket.x, p.y - pocket.y) < POCKET_RADIUS - 2) {
+                    p.pocketed = true;
+                    p.vx = 0;
+                    p.vy = 0;
+                    shotEvents.pocketedPieces.push({
+                        piece: p,
+                        pocket: pocket,
+                        originPos: { x: p.x, y: p.y }
+                    });
+                    AudioEngine.playPocket();
+                }
+            }
+        }
+    }
+
+    // 5. Terapkan Gesekan Papan & Cek Berhenti
+    let anyMoving = false;
+    if (striker && !shotEvents.strikerPocketed) {
+        striker.vx *= FRICTION;
+        striker.vy *= FRICTION;
+        if (Math.hypot(striker.vx, striker.vy) < STOP_THRESHOLD) {
+            striker.vx = 0;
+            striker.vy = 0;
+        } else {
+            anyMoving = true;
+        }
+    }
+    for (let p of pieces) {
+        if (!p.pocketed) {
+            p.vx *= FRICTION;
+            p.vy *= FRICTION;
+            if (Math.hypot(p.vx, p.vy) < STOP_THRESHOLD) {
+                p.vx = 0;
+                p.vy = 0;
+            } else {
+                anyMoving = true;
+            }
+        }
+    }
+
+    if (!anyMoving) {
+        evaluateTurnEnd();
+    }
+}
+
+// ============================================================================
+// EVALUASI ATURAN KARAMBOL LOKAL INDONESIA SETELAH TEMBAKAN BERHENTI
+// ============================================================================
+function evaluateTurnEnd() {
+    const oppTeam = currentTeam === 'white' ? 'black' : 'white';
+    let keepTurn = false;
+    let penaltyAdded = 0;
+    let validOwnPocketed = 0;
+
+    // 1. Cek Raja (Merah) Masuk
+    const queenEntry = shotEvents.pocketedPieces.find(e => e.piece.type === 'queen');
+    if (queenEntry) {
+        if (teams[currentTeam].pocketedCount < 9) {
+            // Diskualifikasi: Raja masuk sebelum 9 bidak tim habis!
+            endMatch(oppTeam, `DISKUALIFIKASI! ${teams[currentTeam].name} memasukkan Raja sebelum bidak tim habis.`);
+            return;
+        } else {
+            // Sah memasukkan Raja!
+            teams[currentTeam].queenPocketed = true;
+            teams[currentTeam].score += 10;
+            if (winMode === 'HABIS') {
+                endMatch(currentTeam, `${teams[currentTeam].name} menghabiskan semua bidak & memasukkan Raja (10 Poin)!`);
+                return;
+            }
+            keepTurn = true;
+        }
+    }
+
+    // 2. Evaluasi Bidak Biasa yang Masuk
+    for (let entry of shotEvents.pocketedPieces) {
+        const p = entry.piece;
+        if (p.type === 'queen') continue;
+
+        if (p.type === currentTeam) {
+            // Cek Aturan Terket (Wajib Pantul Awal)
+            if (!teams[currentTeam].terketUnlocked) {
+                if (shotEvents.wallBouncedBeforeFirstHit) {
+                    teams[currentTeam].terketUnlocked = true;
+                    validOwnPocketed++;
+                    if (!teams[currentTeam].name.includes('AI') && !teams[currentTeam].name.includes('Lawan')) {
+                        incrementAchievementStat('terketCount', 1);
+                    }
+                    showToast(`✅ Terket Sah! ${teams[currentTeam].name} membuka tembakan langsung.`);
+                } else {
+                    // Tidak sah: masuk langsung sebelum terket -> kembalikan ke tengah + utang 1
+                    returnPieceToCenter(p);
+                    penaltyAdded++;
+                    showToast(`⚠️ Belum Terket! Bidak pertama wajib pantul dinding (+Utang 1).`);
+                }
+            } else {
+                validOwnPocketed++;
+            }
+        } else {
+            // Memasukkan bidak lawan: Sah jadi poin lawan, giliran pindah + denda/utang 1
+            teams[oppTeam].pocketedCount++;
+            teams[oppTeam].score += 1;
+            penaltyAdded++;
+            showToast(`⚠️ Bidak lawan masuk! Poin untuk ${teams[oppTeam].name} + Utang 1.`);
+        }
+    }
+
+    // 3. Hitung Poin Bidak Biasa & Pencapaian
+    if (validOwnPocketed > 0) {
+        teams[currentTeam].pocketedCount += validOwnPocketed;
+        teams[currentTeam].score += validOwnPocketed;
+        keepTurn = true;
+
+        if (!teams[currentTeam].name.includes('AI') && !teams[currentTeam].name.includes('Lawan')) {
+            incrementAchievementStat('totalPiecesPocketed', validOwnPocketed);
+            if (validOwnPocketed >= 2) {
+                incrementAchievementStat('multiShotCount', 1);
+            }
+            if (isBreakShot) {
+                incrementAchievementStat('breakPocketCount', 1);
+            }
+            consecutiveTurnPockets++;
+            if (consecutiveTurnPockets === 3) {
+                incrementAchievementStat('streak3Count', 1);
+            }
+        }
+        payDebtIfAny(currentTeam);
+    } else {
+        consecutiveTurnPockets = 0;
+    }
+    isBreakShot = false;
+
+    // 4. Cek Pelanggaran Gaco Masuk Lubang
+    if (shotEvents.strikerPocketed) {
+        penaltyAdded++;
+        if (validOwnPocketed > 0) {
+            showToast(`⚠️ Gaco masuk bersamaan! Kena Utang 1, namun tetap lanjut menembak.`);
+        } else {
+            keepTurn = false;
+            showToast(`⚠️ Gaco masuk lubang! Giliran pindah + Utang 1 bidak.`);
+        }
+    }
+
+    if (penaltyAdded > 0) {
+        teams[currentTeam].debt += penaltyAdded;
+        payDebtIfAny(currentTeam);
+    }
+
+    // Cek jika Mode Habis Bidak dan Raja sudah dimasukkan sebelumnya
+    if (winMode === 'HABIS' && teams[currentTeam].pocketedCount >= 9 && teams[currentTeam].queenPocketed) {
+        endMatch(currentTeam, `${teams[currentTeam].name} menyelesaikan seluruh bidak & Raja!`);
+        return;
+    }
+
+    updateUI();
+
+    if (!keepTurn) {
+        switchTurn();
+    } else {
+        setupStriker();
+        updateUI();
+    }
+}
+
+function payDebtIfAny(teamKey) {
+    while (teams[teamKey].debt > 0 && teams[teamKey].pocketedCount > 0) {
+        const pocketedOwn = pieces.find(p => p.pocketed && p.type === teamKey);
+        if (pocketedOwn) {
+            teams[teamKey].debt--;
+            teams[teamKey].pocketedCount--;
+            teams[teamKey].score = Math.max(0, teams[teamKey].score - 1);
+            returnPieceToCenter(pocketedOwn);
+            showToast(`🔄 Utang dibayar! 1 bidak ${teamKey === 'white' ? 'Putih' : 'Hitam'} dikembalikan ke tengah.`);
+        } else {
+            break;
+        }
+    }
+}
+
+function returnPieceToCenter(piece) {
+    piece.pocketed = false;
+    piece.vx = 0;
+    piece.vy = 0;
+    const cx = LOGICAL_SIZE / 2;
+    const cy = LOGICAL_SIZE / 2;
+    let angle = 0;
+    let radiusOffset = 0;
+    while (radiusOffset < 150) {
+        const tx = cx + Math.cos(angle) * radiusOffset;
+        const ty = cy + Math.sin(angle) * radiusOffset;
+        const occupied = pieces.some(other => !other.pocketed && other !== piece && Math.hypot(other.x - tx, other.y - ty) < PIECE_RADIUS * 2.1);
+        if (!occupied) {
+            piece.x = tx;
+            piece.y = ty;
+            return;
+        }
+        angle += Math.PI / 4;
+        if (angle >= Math.PI * 2) {
+            angle = 0;
+            radiusOffset += PIECE_RADIUS * 2.1;
+        }
+    }
+    piece.x = cx;
+    piece.y = cy;
+}
+
+function switchTurn() {
+    consecutiveTurnPockets = 0;
+    currentTeam = currentTeam === 'white' ? 'black' : 'white';
+    if (gameFormat === '2v2_PVP') {
+        seatIndex = (seatIndex + 1) % 4;
+    } else {
+        seatIndex = currentTeam === 'white' ? 0 : 1;
+    }
+    setupStriker();
+    updateUI();
+}
+
+function endMatchByTime() {
+    if (teams.white.score > teams.black.score) {
+        endMatch('white', 'Waktu 15 menit habis! Unggul perolehan poin.');
+    } else if (teams.black.score > teams.white.score) {
+        endMatch('black', 'Waktu 15 menit habis! Unggul perolehan poin.');
+    } else {
+        endMatch('white', 'Waktu habis dengan skor imbang!');
+    }
+}
+
+function endMatch(winnerTeamKey, reasonText) {
+    gameState = 'GAMEOVER';
+    hasActiveMatch = false;
+    if (timerInterval) clearInterval(timerInterval);
+    slider.disabled = true;
+
+    const winnerData = teams[winnerTeamKey];
+    const isHumanWinner = !winnerData.name.includes('AI') && !winnerData.name.includes('Lawan');
+    if (isHumanWinner) {
+        shopState.coins += 150;
+        saveShopState();
+        incrementDailyStat('dailyWins', 1);
+        incrementWeeklyStat('weeklyWins', 1);
+        if (winnerTeamKey === 'white') {
+            incrementAchievementStat('whiteWins', 1);
+        } else {
+            incrementAchievementStat('blackWins', 1);
+        }
+        if (winnerData.queenPocketed) {
+            incrementAchievementStat('queenWins', 1);
+        }
+        if (winnerData.debt === 0) {
+            incrementAchievementStat('cleanWins', 1);
+        }
+        if (gameFormat === '1v1_BOT' && (botDifficulty === 'HARD' || botDifficulty === 'EXPERT')) {
+            incrementAchievementStat('hardAiWins', 1);
+        }
+        if (gameFormat === '1v1_BOT' && botDifficulty === 'EXPERT') {
+            incrementAchievementStat('expertAiWins', 1);
+        }
+        if (gameFormat !== '1v1_BOT') {
+            incrementAchievementStat('multiplayerMatches', 1);
+        }
+        showToast('🪙 Selamat! Anda mendapat +150 Koin Toko!');
+    }
+
+    document.getElementById('win-title').innerText = `${winnerData.name.toUpperCase()} MENANG!`;
+    document.getElementById('win-reason').innerText = reasonText;
+    document.getElementById('win-subtitle').innerText = `Skor Akhir: ${teams.white.score} - ${teams.black.score}`;
+    document.getElementById('win-modal').classList.remove('hidden');
+
+    // Kirim skor ke Portal Game induk (jika di-embed lewat iframe)
+    syncProgressToPortal();
+    try {
+        window.parent.postMessage({
+            type: 'GAME_OVER',
+            winner: winnerData.name,
+            score: winnerData.score
+        }, '*');
+    } catch (e) {}
+}
+
+// ============================================================================
+// KECERDASAN BUATAN (AI 5 TINGKAT KESULITAN)
+// ============================================================================
+function isLineClear(x1, y1, x2, y2, ignorePieces = [], clearance = PIECE_RADIUS * 1.9) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1) return true;
+
+    for (let p of pieces) {
+        if (p.pocketed || ignorePieces.includes(p)) continue;
+        // Jika Raja belum boleh diambil, hindari menabrak Raja secara langsung
+        const extraMargin = (p.type === 'queen' && teams[currentTeam].pocketedCount < 9) ? 6 : 0;
+        const t = Math.max(0, Math.min(1, ((p.x - x1) * dx + (p.y - y1) * dy) / lenSq));
+        const projX = x1 + t * dx;
+        const projY = y1 + t * dy;
+        if (Math.hypot(p.x - projX, p.y - projY) < clearance + extraMargin) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function executeBotTurn() {
+    if (gameState !== 'BOT_THINKING') return;
+    const profile = BOT_PROFILES[botDifficulty] || BOT_PROFILES.MEDIUM;
+
+    // Pilih target bidak yang sah
+    let targets = pieces.filter(p => !p.pocketed && p.type === currentTeam);
+    if (targets.length === 0) {
+        targets = pieces.filter(p => !p.pocketed && p.type === 'queen');
+    }
+    if (targets.length === 0) {
+        targets = pieces.filter(p => !p.pocketed);
+    }
+
+    const needTerket = !teams[currentTeam].terketUnlocked;
+    let bestShot = null;
+
+    if (profile.smartAim && targets.length > 0) {
+        const steps = profile.scanSteps;
+        for (let s = 0; s < steps; s++) {
+            const ratio = steps === 1 ? 0 : -0.9 + (1.8 * s) / (steps - 1);
+            const pos = getBaselineCoords(seatIndex, ratio);
+            striker.x = pos.x;
+            striker.y = pos.y;
+            resolveStrikerOverlap();
+
+            for (let target of targets) {
+                for (let pocket of POCKETS) {
+                    const toPocketX = pocket.x - target.x;
+                    const toPocketY = pocket.y - target.y;
+                    const distToPocket = Math.hypot(toPocketX, toPocketY);
+                    if (distToPocket < 1) continue;
+
+                    const dirX = toPocketX / distToPocket;
+                    const dirY = toPocketY / distToPocket;
+                    const ghostX = target.x - dirX * (striker.radius + target.radius - 1);
+                    const ghostY = target.y - dirY * (striker.radius + target.radius - 1);
+
+                    // Jika wajib Terket (pantul dinding awal), hitung titik pantulan cermin
+                    let aimX = ghostX;
+                    let aimY = ghostY;
+                    let bouncePoint = null;
+
+                    if (needTerket) {
+                        const wallX = striker.x < LOGICAL_SIZE / 2
+                            ? LOGICAL_SIZE - FRAME_WIDTH - striker.radius
+                            : FRAME_WIDTH + striker.radius;
+                        const mirrorGhostX = 2 * wallX - ghostX;
+                        const tWall = (wallX - striker.x) / (mirrorGhostX - striker.x);
+                        const wallY = striker.y + tWall * (ghostY - striker.y);
+
+                        if (wallY > FRAME_WIDTH + 35 && wallY < LOGICAL_SIZE - FRAME_WIDTH - 35) {
+                            aimX = mirrorGhostX;
+                            aimY = ghostY;
+                            bouncePoint = { x: wallX, y: wallY };
+                        } else {
+                            continue;
+                        }
+                    }
+
+                    const shotDx = aimX - striker.x;
+                    const shotDy = aimY - striker.y;
+                    const shotDist = Math.hypot(shotDx, shotDy);
+                    if (shotDist < 1) continue;
+
+                    const shotDirX = shotDx / shotDist;
+                    const shotDirY = shotDy / shotDist;
+                    const cutDot = shotDirX * dirX + shotDirY * dirY;
+                    if (cutDot < profile.minDot) continue;
+
+                    // Cek jalur bebas rintangan
+                    let clear = true;
+                    if (profile.avoidObstacles) {
+                        const path1Clear = bouncePoint
+                            ? isLineClear(striker.x, striker.y, bouncePoint.x, bouncePoint.y, [target]) &&
+                              isLineClear(bouncePoint.x, bouncePoint.y, ghostX, ghostY, [target])
+                            : isLineClear(striker.x, striker.y, ghostX, ghostY, [target]);
+                        const path2Clear = isLineClear(target.x, target.y, pocket.x, pocket.y, [target], PIECE_RADIUS * 1.7);
+                        clear = path1Clear && path2Clear;
+                    }
+
+                    const score = cutDot * 120 - distToPocket * 0.12 - shotDist * 0.08 + (clear ? 65 : -40);
+                    if (!bestShot || score > bestShot.score) {
+                        bestShot = {
+                            score,
+                            sliderVal: parseFloat(slider.value),
+                            sx: striker.x,
+                            sy: striker.y,
+                            angle: Math.atan2(shotDy, shotDx),
+                            dist: shotDist + distToPocket
+                        };
+                    }
+                }
+            }
+        }
+    }
+
+    let shootAngle, shootSpeed;
+    if (bestShot) {
+        slider.value = bestShot.sliderVal;
+        striker.x = bestShot.sx;
+        striker.y = bestShot.sy;
+        const err = (Math.random() - 0.5) * 2 * profile.jitter;
+        shootAngle = bestShot.angle + err;
+        const idealSpeed = Math.min(profile.powerMax, Math.max(profile.powerMin, bestShot.dist * 0.075));
+        shootSpeed = idealSpeed + (Math.random() - 0.5) * 4;
+    } else {
+        const randRatio = (Math.random() - 0.5) * 1.6;
+        const pos = getBaselineCoords(seatIndex, randRatio);
+        striker.x = pos.x;
+        striker.y = pos.y;
+        slider.value = randRatio;
+        resolveStrikerOverlap();
+
+        const pick = targets[Math.floor(Math.random() * targets.length)] || { x: LOGICAL_SIZE / 2, y: LOGICAL_SIZE / 2 };
+        const baseAngle = Math.atan2(pick.y - striker.y, pick.x - striker.x);
+        const err = (Math.random() - 0.5) * 2 * profile.jitter;
+        shootAngle = baseAngle + err;
+        shootSpeed = profile.powerMin + Math.random() * (profile.powerMax - profile.powerMin);
+    }
+
+    striker.vx = Math.cos(shootAngle) * shootSpeed;
+    striker.vy = Math.sin(shootAngle) * shootSpeed;
+    resetShotEvents();
+    gameState = 'MOVING';
+}
+
+// ============================================================================
+// PENGGAMBARAN PAPAN KARAMBOL, BIDAK & GARIS BIDIK
+// ============================================================================
+function drawBoard() {
+    ctx.clearRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+    const boardSkin = getEquippedSkin('board');
+
+    // 1. Bingkai Kayu Luar
+    ctx.fillStyle = boardSkin.frame;
+    ctx.fillRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+
+    ctx.strokeStyle = boardSkin.frameBorder;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, LOGICAL_SIZE - 6, LOGICAL_SIZE - 6);
+
+    // 2. Permukaan Papan Permainan
+    const innerSize = LOGICAL_SIZE - FRAME_WIDTH * 2;
+    const surfaceGrad = ctx.createRadialGradient(
+        LOGICAL_SIZE / 2, LOGICAL_SIZE / 2, 40,
+        LOGICAL_SIZE / 2, LOGICAL_SIZE / 2, innerSize * 0.72
+    );
+    surfaceGrad.addColorStop(0, boardSkin.surface[0]);
+    surfaceGrad.addColorStop(1, boardSkin.surface[1]);
+    ctx.fillStyle = surfaceGrad;
+    ctx.fillRect(FRAME_WIDTH, FRAME_WIDTH, innerSize, innerSize);
+
+    // 3. Lingkaran Tengah & Ornamen Raja
+    const cx = LOGICAL_SIZE / 2;
+    const cy = LOGICAL_SIZE / 2;
+    ctx.strokeStyle = boardSkin.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, PIECE_RADIUS * 1.15, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, PIECE_RADIUS * 4.9, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (boardSkin.symbol && boardSkin.symbol !== 'none') {
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        drawDiscSymbol(ctx, boardSkin.symbol, PIECE_RADIUS * 3.4, boardSkin.accent);
+        ctx.restore();
+    }
+
+    // 4. Keempat Garis Dasar (Baseline) Sisi Pemain
+    for (let s = 0; s < 4; s++) {
+        const pStart = getBaselineCoords(s, -1);
+        const pEnd = getBaselineCoords(s, 1);
+        const isCurrentSeat = (s === seatIndex);
+
+        ctx.strokeStyle = isCurrentSeat ? boardSkin.activeLine : boardSkin.line;
+        ctx.lineWidth = isCurrentSeat ? 3 : 2;
+        ctx.beginPath();
+        ctx.moveTo(pStart.x, pStart.y);
+        ctx.lineTo(pEnd.x, pEnd.y);
+        ctx.stroke();
+
+        // Lingkaran ujung baseline
+        [pStart, pEnd].forEach(pt => {
+            ctx.fillStyle = isCurrentSeat ? '#f59e0b' : boardSkin.accent;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
+            ctx.fill();
+        });
+    }
+
+    // 5. Keempat Lubang Sudut
+    for (let pocket of POCKETS) {
+        ctx.fillStyle = '#120a05';
+        ctx.beginPath();
+        ctx.arc(pocket.x, pocket.y, POCKET_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = boardSkin.frame;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+    }
+
+    // 6. Gambar Semua Bidak yang Masih di Papan
+    for (let p of pieces) {
+        if (p.pocketed) continue;
+        const skinType = p.type === 'queen' ? 'queen' : (p.type === 'white' ? 'white' : 'black');
+        const skin = getEquippedSkin(skinType);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        const grad = ctx.createRadialGradient(
+            p.x - p.radius * 0.3, p.y - p.radius * 0.3, p.radius * 0.1,
+            p.x, p.y, p.radius
+        );
+        grad.addColorStop(0, skin.colors[0]);
+        grad.addColorStop(0.65, skin.colors[1]);
+        grad.addColorStop(1, skin.colors[2]);
+        ctx.fillStyle = grad;
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetY = 2;
+        ctx.fill();
+
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = skin.ring;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        if (skin.symbol && skin.symbol !== 'none') {
+            ctx.translate(p.x, p.y);
+            drawDiscSymbol(ctx, skin.symbol, p.radius, skin.symbolColor);
+        }
+        ctx.restore();
+    }
+
+    // 7. Garis Bidik saat Gaco Ditarik
+    if (isDragging && striker && gameState === 'AIMING') {
+        const dx = striker.x - dragCurrent.x;
+        const dy = striker.y - dragCurrent.y;
+        const pullDist = Math.min(Math.hypot(dx, dy), MAX_PULL_DIST);
+
+        if (pullDist > 12) {
+            const angle = Math.atan2(dy, dx);
+            const aimLen = 90 + (pullDist / MAX_PULL_DIST) * 180;
+            const endX = striker.x + Math.cos(angle) * aimLen;
+            const endY = striker.y + Math.sin(angle) * aimLen;
+
+            // Garis arah tembak ke depan
+            ctx.save();
+            ctx.setLineDash([8, 6]);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.9)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(striker.x, striker.y);
+            ctx.lineTo(endX, endY);
+            ctx.stroke();
+            ctx.restore();
+
+            // Garis tarikan ke belakang
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.75)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(striker.x, striker.y);
+            ctx.lineTo(striker.x - Math.cos(angle) * pullDist, striker.y - Math.sin(angle) * pullDist);
+            ctx.stroke();
+        }
+    }
+
+    // 8. Gambar Gaco (Striker)
+    if (striker && !shotEvents.strikerPocketed) {
+        const ownerRole = (gameFormat === 'ONLINE' && currentTeam !== onlineState.myColor)
+            ? (onlineState.role === 'host' ? 'guest' : 'host')
+            : onlineState.role;
+        const sSkin = getActiveSkinFor('striker', ownerRole);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(striker.x, striker.y, striker.radius, 0, Math.PI * 2);
+        const sGrad = ctx.createRadialGradient(
+            striker.x - striker.radius * 0.3, striker.y - striker.radius * 0.3, striker.radius * 0.1,
+            striker.x, striker.y, striker.radius
+        );
+        sGrad.addColorStop(0, sSkin.colors[0]);
+        sGrad.addColorStop(0.65, sSkin.colors[1]);
+        sGrad.addColorStop(1, sSkin.colors[2]);
+        ctx.fillStyle = sGrad;
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 6;
+        ctx.shadowOffsetY = 3;
+        ctx.fill();
+
+        ctx.shadowColor = 'transparent';
+        ctx.strokeStyle = sSkin.ring;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        if (sSkin.symbol && sSkin.symbol !== 'none') {
+            ctx.translate(striker.x, striker.y);
+            drawDiscSymbol(ctx, sSkin.symbol, striker.radius, sSkin.symbolColor);
+        }
+        ctx.restore();
+    }
+}
+
+function gameLoop() {
+    updatePhysics();
+    ctx.save();
+    if (isBoardFlipped) {
+        ctx.translate(LOGICAL_SIZE / 2, LOGICAL_SIZE / 2);
+        ctx.rotate(Math.PI);
+        ctx.translate(-LOGICAL_SIZE / 2, -LOGICAL_SIZE / 2);
+    }
+    drawBoard();
+    ctx.restore();
+    requestAnimationFrame(gameLoop);
+}
+
+// ============================================================================
+// PEMBARUAN UI, NOTIFIKASI TOAST & INTEGRASI LEADERBOARD
+// ============================================================================
+function updateUI() {
+    document.getElementById('p1-score').innerText = teams.white.score;
+    document.getElementById('p2-score').innerText = teams.black.score;
+
+    const p1Debt = document.getElementById('p1-debt');
+    const p2Debt = document.getElementById('p2-debt');
+    p1Debt.innerText = `Utang: ${teams.white.debt}`;
+    p2Debt.innerText = `Utang: ${teams.black.debt}`;
+    p1Debt.classList.toggle('hidden', teams.white.debt === 0);
+    p2Debt.classList.toggle('hidden', teams.black.debt === 0);
+
+    document.getElementById('p1-terket').innerText = teams.white.terketUnlocked ? '✓ Terket Sah' : '⚠ Wajib Pantul';
+    document.getElementById('p2-terket').innerText = teams.black.terketUnlocked ? '✓ Terket Sah' : '⚠ Wajib Pantul';
+
+    const p1Card = document.getElementById('p1-card');
+    const p2Card = document.getElementById('p2-card');
+    if (currentTeam === 'white') {
+        p1Card.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg border-2 border-amber-400 bg-amber-950/50 active-turn-card transition-all';
+        p2Card.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg border-2 border-transparent opacity-70 transition-all';
+    } else {
+        p2Card.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg border-2 border-amber-400 bg-amber-950/50 active-turn-card transition-all';
+        p1Card.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg border-2 border-transparent opacity-70 transition-all';
+    }
+
+    const badge = document.getElementById('turn-badge');
+    badge.innerText = `GILIRAN ${currentTeam === 'white' ? 'PUTIH' : 'HITAM'}`;
+
+    const seatNames = ['Sisi Bawah', 'Sisi Atas', 'Sisi Kanan', 'Sisi Kiri'];
+    document.getElementById('seat-indicator').innerText = `${seatNames[seatIndex]} (${currentTeam === 'white' ? 'Putih' : 'Hitam'})`;
+}
+
+let toastTimeout = null;
+function showToast(msg) {
+    const el = document.getElementById('toast-msg');
+    if (!el) return;
+    el.innerText = msg;
+    el.classList.remove('opacity-0');
+    el.classList.add('opacity-100');
+    if (toastTimeout) clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+    }, 3200);
+}
+
+function submitScoreToAppScript() {
+    const nameInput = document.getElementById('player-name-input').value.trim() || 'Pemain Nusantara';
+    const winnerScore = Math.max(teams.white.score, teams.black.score);
+    const statusEl = document.getElementById('save-status');
+
+    // Simpan lokal sebagai cadangan
+    try {
+        const localScores = JSON.parse(localStorage.getItem('karambol_leaderboard') || '[]');
+        localScores.push({ name: nameInput, score: winnerScore, mode: gameFormat });
+        localScores.sort((a, b) => b.score - a.score);
+        localStorage.setItem('karambol_leaderboard', JSON.stringify(localScores.slice(0, 20)));
+    } catch (e) {}
+
+    if (APPS_SCRIPT_URL) {
+        fetch(APPS_SCRIPT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({
+                action: 'saveScore',
+                name: nameInput,
+                score: winnerScore,
+                mode: gameFormat
+            })
+        }).catch(() => {});
+    }
+
+    statusEl.innerText = '✓ Skor berhasil disimpan ke Papan Peringkat!';
+    statusEl.classList.remove('hidden');
+}
+
+async function openLeaderboard() {
+    document.getElementById('leaderboard-modal').classList.remove('hidden');
+    const listEl = document.getElementById('leaderboard-list');
+    listEl.innerHTML = '<div class="text-center text-gray-400 py-4">Memuat data...</div>';
+
+    let scores = [];
+    if (APPS_SCRIPT_URL) {
+        try {
+            const res = await fetch(APPS_SCRIPT_URL);
+            scores = await res.json();
+        } catch (e) {}
+    }
+
+    if (!Array.isArray(scores) || scores.length === 0) {
+        try {
+            scores = JSON.parse(localStorage.getItem('karambol_leaderboard') || '[]');
+        } catch (e) {
+            scores = [];
+        }
+    }
+
+    if (scores.length === 0) {
+        listEl.innerHTML = '<div class="text-center text-amber-200/70 py-4 text-xs">Belum ada catatan skor. Jadilah juara pertama!</div>';
+        return;
+    }
+
+    listEl.innerHTML = scores.slice(0, 15).map((item, idx) => `
+        <div class="flex items-center justify-between bg-[#1a0f09] border border-[#5c3a21] rounded-lg px-3 py-2">
+            <div class="flex items-center gap-2">
+                <span class="font-extrabold text-amber-400 w-5">#${idx + 1}</span>
+                <div>
+                    <div class="font-bold text-xs text-white">${item.name}</div>
+                    <div class="text-[10px] text-gray-400">${item.mode || 'Lokal'}</div>
+                </div>
+            </div>
+            <span class="font-extrabold text-sm text-emerald-400">${item.score} Poin</span>
+        </div>
+    `).join('');
+}
+
+function closeLeaderboard() {
+    document.getElementById('leaderboard-modal').classList.add('hidden');
+}
+
+// ============================================================================
+// RESPONSIVE CANVAS & STARTUP
+// ============================================================================
+function resizeCanvas() {
+    const container = document.getElementById('board-container');
+    if (!container) return;
+    const size = Math.min(container.clientWidth, container.clientHeight, 560);
+    canvas.style.width = `${size}px`;
+    canvas.style.height = `${size}px`;
+    canvas.width = LOGICAL_SIZE;
+    canvas.height = LOGICAL_SIZE;
+}
+
+window.addEventListener('resize', resizeCanvas);
+window.onload = function () {
+    loadShopState();
+    loadAchievementState();
+    registerPortalShopItems();
+    updateCoinDisplays();
+    resizeCanvas();
+    initBoard('white', false);
+    gameState = 'SETUP';
+    gameLoop();
+};
+</script>
+</body>
+</html>
