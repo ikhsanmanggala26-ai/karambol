@@ -1997,6 +1997,7 @@ function closeSetupModal() {
 function toggleBoardFlip() {
     isBoardFlipped = !isBoardFlipped;
     incrementAchievementStat('boardFlipCount', 1);
+    syncSliderFromStriker();
     updateTurnUI();
     showToast(isBoardFlipped ? '🔄 Sudut pandang papan diputar 180°' : '🔄 Sudut pandang papan normal');
 }
@@ -2127,11 +2128,34 @@ function getBaselineCoords(seat, ratio) {
     return { x: BASELINE_DIST, y: mid + offset };
 }
 
+function getVisualSeatRatio(sliderVal) {
+    const baseSign = (seatIndex === 1 || seatIndex === 2) ? -1 : 1;
+    const flipSign = isBoardFlipped ? -1 : 1;
+    return sliderVal * baseSign * flipSign;
+}
+
+function syncSliderFromStriker() {
+    if (!striker || !slider) return;
+    const mid = LOGICAL_SIZE / 2;
+    const halfSpan = (BASELINE_END - BASELINE_START) / 2;
+    let logicalRatio = 0;
+    if (seatIndex === 0) logicalRatio = (striker.x - mid) / halfSpan;
+    else if (seatIndex === 1) logicalRatio = (mid - striker.x) / halfSpan;
+    else if (seatIndex === 2) logicalRatio = (mid - striker.y) / halfSpan;
+    else logicalRatio = (striker.y - mid) / halfSpan;
+
+    const baseSign = (seatIndex === 1 || seatIndex === 2) ? -1 : 1;
+    const flipSign = isBoardFlipped ? -1 : 1;
+    const visualVal = Math.max(-1, Math.min(1, logicalRatio * baseSign * flipSign));
+    slider.value = visualVal.toFixed(2);
+}
+
 function setupStriker() {
     const pos = getBaselineCoords(seatIndex, 0);
     striker = { x: pos.x, y: pos.y, vx: 0, vy: 0, radius: STRIKER_RADIUS };
     slider.value = 0;
     resolveStrikerOverlap();
+    syncSliderFromStriker();
 
     const isBotTurn = gameFormat === '1v1_BOT' && teams[currentTeam].name.includes('AI');
     const isOnlineOpponentTurn = gameFormat === 'ONLINE' && currentTeam !== onlineState.myColor;
@@ -2139,7 +2163,7 @@ function setupStriker() {
     if (isBotTurn) {
         gameState = 'BOT_THINKING';
         slider.disabled = true;
-        setTimeout(executeBotTurn, 850);
+        setTimeout(executeBotTurn, 900);
     } else if (isOnlineOpponentTurn) {
         gameState = 'WAITING_ONLINE';
         slider.disabled = true;
@@ -2150,9 +2174,12 @@ function setupStriker() {
 }
 
 function checkStrikerCollision() {
+    if (!striker) return false;
     for (let p of pieces) {
-        if (!p.pocketed && Math.hypot(striker.x - p.x, striker.y - p.y) < striker.radius + p.radius + 1) {
-            return true;
+        if (!p.pocketed) {
+            if (Math.hypot(striker.x - p.x, striker.y - p.y) < striker.radius + p.radius + 1) {
+                return true;
+            }
         }
     }
     return false;
@@ -2161,15 +2188,15 @@ function checkStrikerCollision() {
 function resolveStrikerOverlap() {
     let attempts = 0;
     const step = 0.05;
-    const baseVal = parseFloat(slider.value) || 0;
+    const baseVisualVal = parseFloat(slider.value) || 0;
     while (checkStrikerCollision() && attempts < 40) {
         const dir = attempts % 2 === 0 ? 1 : -1;
         const mag = Math.ceil((attempts + 1) / 2) * step;
-        const testVal = Math.max(-1, Math.min(1, baseVal + dir * mag));
-        const pos = getBaselineCoords(seatIndex, testVal);
+        const testVisualVal = Math.max(-1, Math.min(1, baseVisualVal + dir * mag));
+        const pos = getBaselineCoords(seatIndex, getVisualSeatRatio(testVisualVal));
         striker.x = pos.x;
         striker.y = pos.y;
-        slider.value = testVal;
+        slider.value = testVisualVal;
         attempts++;
     }
 }
@@ -2177,7 +2204,7 @@ function resolveStrikerOverlap() {
 slider.addEventListener('input', (e) => {
     if (gameState !== 'AIMING' || !striker) return;
     const val = parseFloat(e.target.value) || 0;
-    const pos = getBaselineCoords(seatIndex, isBoardFlipped ? -val : val);
+    const pos = getBaselineCoords(seatIndex, getVisualSeatRatio(val));
     striker.x = pos.x;
     striker.y = pos.y;
     resolveStrikerOverlap();
